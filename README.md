@@ -2,6 +2,8 @@
 
 [Independent business outcome verification](a2a/BUSINESS.md) · v0.8.0. Verify a file checksum, external charge or email delivery separately from the app receipt. Detect unconfirmed, failed, reversed, stale and duplicate effects; lookup progress survives restarts.
 
+[Smolagents SMTP handoff experiment](examples/smolagents-mail/) · a real local tool call and mailbox write, with lost acknowledgment, duplicate effects and an explicit send guard.
+
 [Remote HTTPS recovery for API, payment and email receipts](a2a/REMOTE.md). Authenticated read-only lookup for exact physical attempts, bounded batches and conservative provider projections.
 
 [Automatic local receipt recovery and duplicate-write protection](a2a/RECOVERY.md). Run a local recovery demo, optionally protect sender dispatches and the receiver SQLite transaction, connect the read-only source to existing monitoring.
