@@ -24,6 +24,8 @@ def init(db):
     db.execute('CREATE INDEX IF NOT EXISTS business_bindings ON business_attempts(binding_hash)')
     db.execute("""CREATE TABLE IF NOT EXISTS business_effects(
         k TEXT NOT NULL, effect TEXT NOT NULL, PRIMARY KEY(k,effect))""")
+    db.execute("CREATE TABLE IF NOT EXISTS business_last_positive(id INTEGER PRIMARY KEY CHECK(id=1), observed INTEGER NOT NULL)")
+
 
 
 class BusinessTracker:
@@ -33,6 +35,10 @@ class BusinessTracker:
     def sync(self):
         """Index append-only journal rows after the usual journal integrity check."""
         db=self.db
+        # Backfill only persisted, positive remote evidence, within the scan transaction.
+        db.execute("""INSERT OR IGNORE INTO business_last_positive
+            SELECT 1,max(observed) FROM business_attempts
+            WHERE status='confirmed' AND observed>=0 HAVING count(*)>0""")
         old=db.execute('SELECT last FROM business_progress').fetchone()
         last=old[0] if old else 0
         with closing(sqlite3.connect(self.journal.as_uri()+'?mode=ro',uri=True)) as source:
@@ -92,10 +98,17 @@ class BusinessTracker:
                 problem=new_status
             elif new_status=='confirmed':
                 problem=''
+                db.execute("""INSERT INTO business_last_positive VALUES(1,?)
+                    ON CONFLICT(id) DO UPDATE SET observed=max(observed,excluded.observed)""",(when,))
+
             db.execute('UPDATE business_attempts SET status=?,observed=?,evidence_hash=?,problem=?,unavailable=0 WHERE k=?',
                        (new_status,when,proof,problem,key))
             if row['effectId']:
                 db.execute('INSERT OR IGNORE INTO business_effects VALUES(?,?)',(key,digest(scope_hash,row['effectId'])))
+
+    def last_positive(self):
+        row=self.db.execute('SELECT observed FROM business_last_positive WHERE id=1').fetchone()
+        return row[0] if row else None
 
     @staticmethod
     def effective(row, now, max_age):

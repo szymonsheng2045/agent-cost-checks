@@ -50,7 +50,12 @@ class Heartbeat:
             return self.error
         self.seq = max(self.seq+1, time.time_ns()//1000000)
         try:
-            code = send(self.token, dict(seq=self.seq, at=now, health=health, counts=counts, waiting=value[2], revision=value[3]))
+            payload = dict(seq=self.seq, at=now, health=health, counts=counts, waiting=value[2], revision=value[3])
+            # Do not change the ordinary heartbeat cadence for a newer positive observation.
+            positive = summary.get('last_downstream_confirmed_at')
+            if type(positive) is int and 0 < positive <= now+300:
+                payload['lastVerifiedAt'] = positive
+            code = send(self.token, payload)
         except (OSError, http.client.HTTPException):
             code = 503
         if code != 204:

@@ -198,6 +198,10 @@ class BusinessTLS(HTTPSFixtureBase):
                 receipt_endpoint.remember_outcome(peer,outcome(ref,'op','reversed','secret-artifact',now+90))
             beat.tick(now+90,m.tick(now+90)[1])
         self.assertEqual([p['counts'] for p in payloads],[{'business_unconfirmed':1},{},{'business_reversed':1}])
+        self.assertEqual([p.get('lastVerifiedAt') for p in payloads],[None,now+30,now+30])
+        with watch.state(self.sender) as db:
+            resumed=watch.Monitor(self.sender,db,grace=0,business=True,receipt_source=self.source,output=lambda _:None)
+            self.assertEqual(resumed.tick(now+120)[1]['last_downstream_confirmed_at'],now+30)
         self.assertNotIn('secret-artifact',json.dumps(payloads))
         import os
         if os.getenv('A2A_EFFECT_PAYLOADS'):

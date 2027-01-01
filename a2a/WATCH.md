@@ -8,7 +8,7 @@
 
 ## en
 
-[Cloud · en](https://crucible-watch.szymonsheng2045.workers.dev/#en) — Optional • 24-hour preview without a card. Keep the watcher running. Enable Slack or Discord and test delivery. Cloud receives counts, categories, timestamps and a random change marker. After 11 minutes of silence it marks the sender offline. Save the owner key separately. The sender prompt takes the write-only key. Add --pair to replace it. Renews at US$15/month after any introductory discount. Cancel in Waffo.
+[Cloud · en](https://crucible-watch.szymonsheng2045.workers.dev/#en) — Optional • 24-hour preview without a card. Keep the watcher running. Enable Slack or Discord and test delivery. Cloud receives counts, categories, timestamps and a random change marker. In business mode it also receives the latest positive downstream observation time (any checked effect); failures preserve the previous value. After 11 minutes of silence it marks the sender offline. Save the owner key separately. The sender prompt takes the write-only key. Add --pair to replace it. Renews at US$15/month after any introductory discount. Cancel in Waffo.
 
 `python3 -m a2a_crucible watch --journal sender.sqlite --cloud --lang en`
 
@@ -23,7 +23,7 @@ Checks every 30 seconds. Missing replies and pending tasks share five minutes fr
 
 ## zh-CN
 
-[Cloud · zh-CN](https://crucible-watch.szymonsheng2045.workers.dev/#zh-CN) — 可选，免绑卡试用 24 小时。保持本地进程运行，在控制台验证 Slack 或 Discord。云端接收计数、类别、时间和随机变更标记，11 分钟无心跳会标为离线。请单独保存管理密钥，终端提示时只粘贴发送密钥。更换密钥时加 --pair。优惠期后每月自动续费 15 美元，可在 Waffo 取消。
+[Cloud · zh-CN](https://crucible-watch.szymonsheng2045.workers.dev/#zh-CN) — 可选，免绑卡试用 24 小时。保持本地进程运行，在控制台验证 Slack 或 Discord。开启业务核验时，控制台区分最近心跳与任一结果最近成功的下游核验时间。云端接收计数、类别、时间和随机变更标记，11 分钟无心跳会标为离线。请单独保存管理密钥，终端提示时只粘贴发送密钥。更换密钥时加 --pair。优惠期后每月自动续费 15 美元，可在 Waffo 取消。
 
 `python3 -m a2a_crucible watch --journal sender.sqlite --cloud --lang zh-CN`
 
@@ -38,7 +38,7 @@ python3 -m a2a_crucible watch --journal sender.sqlite --lang zh-CN
 
 ## es
 
-[Cloud · es](https://crucible-watch.szymonsheng2045.workers.dev/#es) — Opcional • 24 horas sin tarjeta. Mantén el proceso activo y prueba Slack o Discord. La nube recibe recuentos, categorías, horas y una marca aleatoria. Detecta 11 minutos sin señal. Guarda la clave de acceso aparte. Pega solo la clave de envío cuando se solicite. Usa --pair para cambiarla. Renovación automática a 15 USD al mes tras la promoción. Cancela en Waffo.
+[Cloud · es](https://crucible-watch.szymonsheng2045.workers.dev/#es) — Opcional • 24 horas sin tarjeta. Mantén el proceso activo y prueba Slack o Discord. En modo de negocio, la consola distingue el último latido de la última observación positiva de algún resultado. La nube recibe recuentos, categorías, horas y una marca aleatoria. Detecta 11 minutos sin señal. Guarda la clave de acceso aparte. Pega solo la clave de envío cuando se solicite. Usa --pair para cambiarla. Renovación automática a 15 USD al mes tras la promoción. Cancela en Waffo.
 
 `python3 -m a2a_crucible watch --journal sender.sqlite --cloud --lang es`
 
@@ -53,7 +53,7 @@ Comprueba cada 30 segundos. Los envíos sin respuesta y las tareas pendientes co
 
 ## pt-BR
 
-[Cloud · pt-BR](https://crucible-watch.szymonsheng2045.workers.dev/#pt-BR) — Opcional • 24 horas sem cartão. Mantenha o processo ativo e teste o Slack ou Discord. A nuvem recebe contagens, categorias, horários e uma marca aleatória. Detecta 11 minutos sem sinal. Guarde a chave de acesso à parte. Cole apenas a chave de envio quando solicitado. Use --pair para trocá-la. Renovação automática por US$ 15 ao mês após a oferta. Cancele na Waffo.
+[Cloud · pt-BR](https://crucible-watch.szymonsheng2045.workers.dev/#pt-BR) — Opcional • 24 horas sem cartão. Mantenha o processo ativo e teste o Slack ou Discord. No modo de negócios, o console distingue o último sinal da última observação positiva de algum resultado. A nuvem recebe contagens, categorias, horários e uma marca aleatória. Detecta 11 minutos sem sinal. Guarde a chave de acesso à parte. Cole apenas a chave de envio quando solicitado. Use --pair para trocá-la. Renovação automática por US$ 15 ao mês após a oferta. Cancele na Waffo.
 
 `python3 -m a2a_crucible watch --journal sender.sqlite --cloud --lang pt-BR`
 

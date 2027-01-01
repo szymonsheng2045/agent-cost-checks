@@ -260,7 +260,8 @@ class Monitor:
                            recovery_text=self.t['recovered'].format(count=self.recovered)
                            if not self.recovery_failed else self.t['recovery_error'])
         if self.business:
-            summary.update(business=self.business_summary,business_available=not self.business_failed and bool(report))
+            summary.update(business=self.business_summary,business_available=not self.business_failed and bool(report),
+                           last_downstream_confirmed_at=self.business.last_positive())
         return (2 if queued or not report or self.recovery_failed or self.business_failed else int(bool(active))), summary
 
 
