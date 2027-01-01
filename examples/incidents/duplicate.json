@@ -1,0 +1,3 @@
+[
+  "operationId,attemptId,effectId\nseat-A,first,ticket-1\nseat-A,retry,ticket-2\nseat-B,first,ticket-3\nseat-B,retry,ticket-3"
+]

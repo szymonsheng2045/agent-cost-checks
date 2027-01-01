@@ -1,5 +1,7 @@
 # Agent cost checks
 
+[Three offline incident checks](examples/incidents/) · Compare accepted jobs with sends, distinguish retries from duplicate writes and find heartbeat gaps. Includes browser tools, a dependency-free CLI and reproducible fault tests.
+
 [Receipt monitoring](a2a/WATCH.md#en) · [持续对账与告警](a2a/WATCH.md#zh-cn) · [Alertas de conciliación](a2a/WATCH.md#es) · [Alertas de conciliação](a2a/WATCH.md#pt-br)
 
 Try a delayed reply offline with `python3 check.py watch --demo` from source or `python3 -m a2a_crucible watch --demo` after extracting the sender ZIP. For ongoing checks keep `python3 -m a2a_crucible watch --journal sender.sqlite` running next to the recorder. Linux/macOS, Python 3.9+. Local output by default. [Share an optional field result](https://github.com/szymonsheng2045/agent-cost-checks/issues/new?template=monitor.yml) without uploading data.
