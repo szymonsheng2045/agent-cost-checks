@@ -212,11 +212,13 @@ class Recovery:
         self.cursor = 0
         self.enrichment_cursor = 0
 
-    def recover(self, report):
+    def recover(self, report, business=False, business_candidates=()):
+        self.business_results = None
+        self.business_checked = []
         candidates = sorted({int(i['lines'][0].split(':')[1]) for i in report['issues']
-                             if i['reason'] in ('missing_receipt','pending')})
+                             if i['reason'] in ('missing_receipt','pending')} | set(business_candidates))
         ordered = [n for n in candidates if n > self.cursor] + [n for n in candidates if n <= self.cursor]
-        selected = ordered[:16 if self.remote is not None else 64]
+        selected = ordered[:(4 if business else 16) if self.remote is not None else 64]
         if selected:
             self.cursor = selected[-1]
         refs = []
@@ -228,7 +230,7 @@ class Recovery:
             # producing two writes could look like a single logical task.
             query = """SELECT seq FROM a2a_events WHERE seq>?
                        AND json_extract(data,'$.kind')='send' ORDER BY seq LIMIT ?"""
-            limit = 8 if self.remote is not None else 32
+            limit = (4 if business else 8) if self.remote is not None else 32
             next_sends = [n for n, in db.execute(query,(self.enrichment_cursor,limit))]
             if not next_sends and self.enrichment_cursor:
                 next_sends = [n for n, in db.execute(query,(0,limit))]
@@ -247,7 +249,15 @@ class Recovery:
                     if key not in seen:
                         refs.append((dict(scope=scope, messageId=msg, attemptId=attempt), operation))
                         seen.add(key)
-        rows = self.remote.lookup(refs) if self.remote is not None else exact_receipts(self.source, refs)
+        if self.remote is not None:
+            if business and hasattr(self.remote,'lookup_business'):
+                from remote_receipts import lookup_key
+                rows,self.business_results=self.remote.lookup_business(refs)
+                self.business_checked=[lookup_key(ref,op) for ref,op in refs]
+            else:
+                rows=self.remote.lookup(refs)
+        else:
+            rows=exact_receipts(self.source,refs)
         if not rows:
             return 0
         # A late normal receipt may arrive while the source is being queried.

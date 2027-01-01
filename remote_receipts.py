@@ -49,17 +49,27 @@ class RemoteSource:
                 'receipt TLS verification required')
 
     def lookup(self, refs):
+        rows, _ = self._lookup(refs, False)
+        return rows
+
+    def lookup_business(self, refs):
+        """Opt into the v2 outcome extension. Older read endpoints still work."""
+        return self._lookup(refs, True)
+
+    def _lookup(self, refs, business):
         require(len(refs) <= MAX_KEYS, 'receipt query too large')
         expected = {lookup_key(ref, operation): (ref, operation) for ref, operation in refs}
         require(len(expected) == len(refs), 'duplicate receipt key')
         target = (self.url.path or '/') + '?keys=' + ','.join(expected)
+        headers = {'Authorization': 'Bearer ' + token_from_file(self.token_file),
+                   'Accept': 'application/json', 'Cache-Control': 'no-store',
+                   'User-Agent': 'A2A-Crucible-Receipt/1'}
+        if business:
+            headers['X-A2A-Business-Evidence'] = '1'
         try:
             with closing(http.client.HTTPSConnection(self.url.hostname, self.url.port,
-                                                     timeout=5, context=self.context)) as client:
-                client.request('GET', target, headers={
-                    'Authorization': 'Bearer ' + token_from_file(self.token_file),
-                    'Accept': 'application/json', 'Cache-Control': 'no-store',
-                    'User-Agent': 'A2A-Crucible-Receipt/1'})
+                                                     timeout=25 if business else 5, context=self.context)) as client:
+                client.request('GET', target, headers=headers)
                 response = client.getresponse()
                 require(response.status == 200, 'receipt endpoint unavailable')
                 require(response.headers.get_content_type() == 'application/json',
@@ -69,7 +79,8 @@ class RemoteSource:
             raise ValueError('receipt endpoint unavailable') from None
         require(len(raw) <= MAX_BODY, 'receipt response exceeds limit')
         data = json.loads(raw, object_pairs_hook=unique)
-        require(isinstance(data, dict) and set(data) == {'complete', 'receipts'} and
+        allowed = ({'complete','receipts'}, {'complete','receipts','business'}) if business else ({'complete','receipts'},)
+        require(isinstance(data, dict) and set(data) in allowed and
                 data['complete'] is True and isinstance(data['receipts'], list) and
                 len(data['receipts']) <= len(expected), 'incomplete receipt lookup')
         results = []
@@ -88,7 +99,22 @@ class RemoteSource:
             effect = receipt['effectId']
             require(effect is None or identifier(effect), 'invalid effect')
             results.append(evidence_row(ref, operation, receipt['event'], effect))
-        return results
+        outcomes = None
+        if 'business' in data:
+            outcomes = []
+            from business_outcomes import validate
+            require(isinstance(data['business'], list) and len(data['business']) <= len(expected),
+                    'invalid business response')
+            seen = set()
+            for record in data['business']:
+                require(isinstance(record, dict), 'invalid business record')
+                key = record.get('key')
+                require(isinstance(key,str) and key in expected and key not in seen,
+                        'unknown or repeated business key')
+                seen.add(key)
+                ref, operation = expected[key]
+                outcomes.append(validate(record, ref, operation))
+        return results, outcomes
 
 
 def wire_receipt(ref, operation, event, effect=None):

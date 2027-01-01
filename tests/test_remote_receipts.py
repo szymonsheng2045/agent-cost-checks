@@ -27,7 +27,7 @@ def terminal(ref, operation, artifact):
     return remote.wire_receipt(ref, operation, {'task': {'id': 'task', 'status': {'state': 'COMPLETED'}}}, artifact)
 
 
-class HTTPSFixture(unittest.TestCase):
+class HTTPSFixtureBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
@@ -80,7 +80,8 @@ class HTTPSFixture(unittest.TestCase):
                     def start(status, headers):
                         result.append(int(status[:3]))
                     body = fixture.api(dict(PATH_INFO=parts.path, QUERY_STRING=parts.query,
-                                            REQUEST_METHOD='GET', HTTP_AUTHORIZATION=self.headers.get('Authorization','')),
+                                            REQUEST_METHOD='GET', HTTP_AUTHORIZATION=self.headers.get('Authorization',''),
+                                            HTTP_X_A2A_BUSINESS_EVIDENCE=self.headers.get('X-A2A-Business-Evidence','')),
                                        start)[0]
                     status = result[0]
                 self.send_response(status)
@@ -112,6 +113,8 @@ class HTTPSFixture(unittest.TestCase):
     def report(self):
         return reconcile([journal.export(self.sender)],require_operations=True)
 
+
+class HTTPSFixture(HTTPSFixtureBase):
     def test_real_tls_watcher_recovery_and_duplicate_write(self):
         first = self.send('first')
         missing = self.send('missing','unseen')

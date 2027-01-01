@@ -16,7 +16,7 @@ def send(token, body):
     with closing(http.client.HTTPSConnection(HOST, timeout=7)) as conn:
         conn.request('POST', '/v1/pulse', json.dumps(body).encode(), {
             'Authorization': 'Bearer '+token, 'Content-Type': 'application/json',
-            'User-Agent': 'A2A-Crucible/0.5 (+https://a2a-crucible.xyz)', 'DNT': '1'})
+            'User-Agent': 'A2A-Crucible/0.8 (+https://a2a-crucible.xyz)', 'DNT': '1'})
         return conn.getresponse().status
 
 
@@ -41,7 +41,7 @@ class Heartbeat:
 
     def tick(self, now, summary):
         counts = dict(self.db.execute('SELECT reason,count(*) FROM active WHERE notified=1 GROUP BY reason'))
-        health = 'unavailable' if summary['attempts'] is None or summary.get('recovery_available') is False else 'ok'
+        health = 'unavailable' if summary['attempts'] is None or summary.get('recovery_available') is False or summary.get('business_available') is False else 'ok'
         if summary['queued']:
             counts['delivery'] = 1
         revision = self.db.execute('SELECT value FROM revision').fetchone()

@@ -11,7 +11,11 @@
     "cloud_ok": "Heartbeat accepted",
     "cloud_error": "Cloud unavailable. Check pairing, clock and access. Local checks continue while running.",
     "recovered": "Recovered or enriched {count} exact receipt(s).",
-    "recovery_error": "Receipt source unreadable or ambiguous. Pending cases remain under review."
+    "recovery_error": "Receipt source unreadable or ambiguous. Pending cases remain under review.",
+    "business_unconfirmed": "Downstream business outcome unconfirmed",
+    "business_failed": "Destination reported a failed or invalid result",
+    "business_reversed": "Previously executed business effect was reversed",
+    "business_unavailable": "Downstream verification unavailable or stale"
   },
   "zh-CN": {
     "open": "告警",
@@ -25,7 +29,11 @@
     "cloud_ok": "心跳已接收",
     "cloud_error": "云端连接未成功。检查配对、时钟和权限，进程运行时继续本地核查。",
     "recovered": "已恢复或补全 {count} 条精确回执。",
-    "recovery_error": "回执来源不可读或存在歧义，未决任务继续核查。"
+    "recovery_error": "回执来源不可读或存在歧义，未决任务继续核查。",
+    "business_unconfirmed": "下游业务结果尚未确认",
+    "business_failed": "接收端确认结果失败或不符合预期",
+    "business_reversed": "已执行的业务结果发生退款或撤销",
+    "business_unavailable": "下游核验不可用或证据过期"
   },
   "es": {
     "open": "Alerta",
@@ -39,7 +47,11 @@
     "cloud_ok": "Señal aceptada",
     "cloud_error": "Revisa la conexión, el reloj y los permisos. El proceso mantiene la revisión local.",
     "recovered": "Respuestas exactas recuperadas o completadas: {count}.",
-    "recovery_error": "Fuente de respuestas inaccesible o ambigua. Los casos pendientes siguen en revisión."
+    "recovery_error": "Fuente de respuestas inaccesible o ambigua. Los casos pendientes siguen en revisión.",
+    "business_unconfirmed": "Resultado de negocio sin confirmar",
+    "business_failed": "El destino informó un resultado fallido o inválido",
+    "business_reversed": "Efecto de negocio previamente confirmado revertido",
+    "business_unavailable": "Verificación del destino no disponible o desactualizada"
   },
   "pt-BR": {
     "open": "Alerta",
@@ -53,6 +65,10 @@
     "cloud_ok": "Sinal recebido",
     "cloud_error": "Confira a conexão, o relógio e as permissões. O processo mantém a verificação local.",
     "recovered": "Recibos exatos recuperados ou complementados: {count}.",
-    "recovery_error": "Fonte de recibos inacessível ou ambígua. Casos pendentes continuam em revisão."
+    "recovery_error": "Fonte de recibos inacessível ou ambígua. Casos pendentes continuam em revisão.",
+    "business_unconfirmed": "Resultado de negócio não confirmado",
+    "business_failed": "O destino informou resultado com falha ou inválido",
+    "business_reversed": "Efeito de negócio confirmado foi revertido",
+    "business_unavailable": "Verificação do destino indisponível ou desatualizada"
   }
 }

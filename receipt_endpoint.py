@@ -2,17 +2,25 @@
 import hmac
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import parse_qs
 
 from reconcile import require, unique
-from remote_receipts import KEY, MAX_BODY, MAX_KEYS, wire_receipt
+from remote_receipts import KEY, MAX_BODY, MAX_KEYS, lookup_key, wire_receipt
+from business_outcomes import outcome, validate
+from recovery import binding
+from reconcile import identifier
 
 
 def init_storage(db):
     db.execute("""CREATE TABLE IF NOT EXISTS a2a_remote_receipts_v1(
         key TEXT PRIMARY KEY, scope TEXT NOT NULL, receipt TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS a2a_business_outcomes_v1(
+        key TEXT PRIMARY KEY, scope TEXT NOT NULL, evidence TEXT NOT NULL, observed_at INTEGER NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS a2a_business_checks_v1(
+        key TEXT PRIMARY KEY, scope TEXT NOT NULL, definition TEXT NOT NULL)""")
 
 
 def remember(db, receipt):
@@ -37,7 +45,47 @@ def remember(db, receipt):
                (raw, clean['key'], old))
 
 
-def response(db_path, scopes, keys):
+def remember_outcome(db, evidence):
+    """Persist an authenticated provider observation. Newer status may reverse a prior result."""
+    clean=validate(evidence,evidence,evidence['operationId'])
+    init_storage(db)
+    raw=json.dumps(clean,sort_keys=True,ensure_ascii=False)
+    prior=db.execute('SELECT evidence,observed_at FROM a2a_business_outcomes_v1 WHERE key=?',(clean['key'],)).fetchone()
+    if prior:
+        require(clean['observedAt']>=prior[1], 'out-of-order business observation')
+        if clean['observedAt']==prior[1]:
+            require(prior[0]==raw,'conflicting observation at same time')
+            return
+    db.execute("""INSERT INTO a2a_business_outcomes_v1 VALUES(?,?,?,?)
+                ON CONFLICT(key) DO UPDATE SET evidence=excluded.evidence,observed_at=excluded.observed_at""",
+               (clean['key'],clean['scope'],raw,clean['observedAt']))
+
+
+def register_check(db, ref, operation, kind, expected):
+    """Save an exact authorized attempt-to-artifact mapping. The GET endpoint cannot modify it."""
+    binding(ref)
+    require(identifier(operation) and kind in ('file','waffo','stripe','resend') and
+            isinstance(expected,dict),'invalid business check')
+    key=lookup_key(ref,operation)
+    raw=json.dumps(dict(ref={k:ref[k] for k in ('scope','messageId','attemptId')},
+                        operation=operation,kind=kind,expected=expected),
+                   sort_keys=True,ensure_ascii=False,allow_nan=False)
+    require(len(raw.encode())<=8192,'business binding exceeds limit')
+    init_storage(db)
+    db.execute('INSERT OR IGNORE INTO a2a_business_checks_v1 VALUES(?,?,?)',(key,ref['scope'],raw))
+    old,=db.execute('SELECT definition FROM a2a_business_checks_v1 WHERE key=?',(key,)).fetchone()
+    require(old==raw,'conflicting business binding')
+
+
+def checked(resolver, item):
+    ref,op=item['ref'],item['operation']
+    try:
+        return validate(resolver(ref,op,item['kind'],item['expected']),ref,op)
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+        return outcome(ref,op,'unavailable')
+
+
+def response(db_path, scopes, keys, business=False, resolver=None):
     require(len(keys) <= MAX_KEYS and len(set(keys)) == len(keys) and
             all(KEY.fullmatch(key) for key in keys), 'invalid receipt keys')
     with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+'?mode=ro',
@@ -46,17 +94,41 @@ def response(db_path, scopes, keys):
         db.execute('BEGIN')
         db.execute('SELECT key FROM a2a_remote_receipts_v1 LIMIT 0')
         rows = []
+        outcomes = []
+        live = []
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         for key in keys:
             row = db.execute('SELECT scope,receipt FROM a2a_remote_receipts_v1 WHERE key=?',
                              (key,)).fetchone()
             if row and row[0] in scopes:
                 rows.append(json.loads(row[1], object_pairs_hook=unique))
-    raw = json.dumps(dict(complete=True, receipts=rows), ensure_ascii=False).encode()
+            if not business:
+                continue
+            check=(db.execute('SELECT scope,definition FROM a2a_business_checks_v1 WHERE key=?',(key,)).fetchone()
+                   if resolver and 'a2a_business_checks_v1' in tables else None)
+            if check and check[0] in scopes:
+                item=json.loads(check[1],object_pairs_hook=unique)
+                require(item['ref']['scope']==check[0] and lookup_key(item['ref'],item['operation'])==key,
+                        'stored business binding mismatch')
+                live.append(item)
+                continue
+            saved=(db.execute('SELECT scope,evidence FROM a2a_business_outcomes_v1 WHERE key=?',(key,)).fetchone()
+                   if 'a2a_business_outcomes_v1' in tables else None)
+            if saved and saved[0] in scopes:
+                outcomes.append(json.loads(saved[1],object_pairs_hook=unique))
+    if live:
+        require(len(live)<=8,'live business batch exceeds limit')
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            outcomes.extend(pool.map(lambda item:checked(resolver,item),live))
+    body=dict(complete=True,receipts=rows)
+    if business:
+        body['business']=outcomes
+    raw = json.dumps(body, ensure_ascii=False).encode()
     require(len(raw) <= MAX_BODY, 'receipt body exceeds limit')
     return raw
 
 
-def application(db_path, scopes, token):
+def application(db_path, scopes, token, resolver=None):
     """WSGI example. Deploy behind trusted HTTPS and scope each credential to its tenant."""
     require(isinstance(token, str) and token.isascii() and bool(token), 'reader token required')
     scopes = frozenset(scopes)
@@ -75,7 +147,8 @@ def application(db_path, scopes, token):
                 query = parse_qs(env.get('QUERY_STRING', ''), keep_blank_values=True,
                                  strict_parsing=True, max_num_fields=1)
                 require(set(query) == {'keys'} and len(query['keys']) == 1, 'invalid query')
-                body = response(db_path, scopes, query['keys'][0].split(',') if query['keys'][0] else [])
+                extension=env.get('HTTP_X_A2A_BUSINESS_EVIDENCE')=='1'
+                body = response(db_path, scopes, query['keys'][0].split(',') if query['keys'][0] else [],extension,resolver)
             except (TypeError, ValueError, OSError, sqlite3.Error):
                 status = '503 Service Unavailable'
         start(status, [('Content-Type', 'application/json'), ('Cache-Control', 'no-store'),

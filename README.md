@@ -1,6 +1,8 @@
 # Agent cost checks
 
-[Remote HTTPS recovery for API, payment and email receipts](a2a/REMOTE.md) · v0.7.1. Authenticated read-only lookup for exact physical attempts, bounded batches and conservative provider projections.
+[Independent business outcome verification](a2a/BUSINESS.md) · v0.8.0. Verify a file checksum, external charge or email delivery separately from the app receipt. Detect unconfirmed, failed, reversed, stale and duplicate effects; lookup progress survives restarts.
+
+[Remote HTTPS recovery for API, payment and email receipts](a2a/REMOTE.md). Authenticated read-only lookup for exact physical attempts, bounded batches and conservative provider projections.
 
 [Automatic local receipt recovery and duplicate-write protection](a2a/RECOVERY.md). Run a local recovery demo, optionally protect sender dispatches and the receiver SQLite transaction, connect the read-only source to existing monitoring.
 
@@ -12,7 +14,7 @@ Try a delayed reply offline with `python3 check.py watch --demo` from source or 
 
 [HTTPX sender setup](a2a/HTTPX.md#en) · [简体中文](a2a/HTTPX.md#zh-cn) · [Español](a2a/HTTPX.md#es) · [Português (Brasil)](a2a/HTTPX.md#pt-br)
 
-[Download the optional sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.7.1/a2a-crucible-sender.zip). For a dedicated async A2A 1.0 JSON-RPC client, capture outgoing attempts and incoming replies without editing the peer. Run `python3 check.py reconcile --journal sender.sqlite` from this source directory. No export step.
+[Download the optional sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.8.0/a2a-crucible-sender.zip). For a dedicated async A2A 1.0 JSON-RPC client, capture outgoing attempts and incoming replies without editing the peer. Run `python3 check.py reconcile --journal sender.sqlite` from this source directory. No export step.
 
 Offline checks to run before calculating cost per task. All three work with Python 3.9+ and the standard library. No account, key or upload. [Download ZIP](https://github.com/szymonsheng2045/agent-cost-checks/archive/refs/heads/main.zip), unzip and open a terminal in the directory.
 

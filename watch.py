@@ -20,6 +20,7 @@ from reconcile import require
 from incremental import init, scan
 from recovery import Recovery, execute_once
 from remote_receipts import RemoteSource
+from business_tracker import BusinessTracker, init as init_business
 
 
 def emit(event):
@@ -59,6 +60,7 @@ def state(path):
         with closing(sqlite3.connect(name)) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS revision(value TEXT);
+                CREATE TABLE IF NOT EXISTS recovery_position(id INTEGER PRIMARY KEY CHECK(id=1), pending INTEGER NOT NULL, enrichment INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS activity(day INTEGER PRIMARY KEY, latest INTEGER);
                 CREATE TABLE IF NOT EXISTS checkpoint(size INTEGER, prefix TEXT);
                 CREATE TABLE IF NOT EXISTS active(k TEXT PRIMARY KEY, reason TEXT, since INTEGER, notified INTEGER);
@@ -76,7 +78,7 @@ def texts(lang):
 
 
 class Monitor:
-    def __init__(self, path, db, lang='en', grace=300, url='', post=deliver, output=emit, demo=False, receipts_db=None, receipt_source=None):
+    def __init__(self, path, db, lang='en', grace=300, url='', post=deliver, output=emit, demo=False, receipts_db=None, receipt_source=None, business=False, business_grace=None, business_max_age=3600):
         self.path, self.db, self.t = path, db, texts(lang)
         self.url, self.post, self.output = url, post, output
         self.grace, self.demo = grace, demo
@@ -86,6 +88,16 @@ class Monitor:
                          if receipts_db is not None or receipt_source is not None else None)
         self.recovered = 0
         self.recovery_failed = False
+        if self.recovery is not None:
+            cursor = db.execute('SELECT pending,enrichment FROM recovery_position WHERE id=1').fetchone()
+            if cursor:
+                self.recovery.cursor,self.recovery.enrichment_cursor=cursor
+        self.business = BusinessTracker(db,path,business_max_age) if business else None
+        self.business_grace = grace if business_grace is None else business_grace
+        self.business_summary = None
+        self.business_failed = False
+        if self.business:
+            init_business(db)
 
     def read(self):
         self.db.execute('SAVEPOINT monitor_read')
@@ -121,9 +133,21 @@ class Monitor:
             current['health'] = 'unavailable'
         self.recovered = 0
         self.recovery_failed = False
+        self.business_failed = False
+        business_candidates=[]
+        if report and self.business:
+            db.execute('SAVEPOINT business_index')
+            try:
+                self.business.sync()
+                business_candidates=self.business.candidates(now)
+                db.execute('RELEASE business_index')
+            except (OSError,sqlite3.Error,ValueError,TypeError,RecursionError):
+                db.execute('ROLLBACK TO business_index')
+                db.execute('RELEASE business_index')
+                self.business_failed=True
         if report and self.recovery is not None:
             try:
-                self.recovered = self.recovery.recover(report)
+                self.recovered = self.recovery.recover(report,bool(self.business),business_candidates)
                 if self.recovered:
                     report = self.read()
             except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
@@ -136,6 +160,26 @@ class Monitor:
                 except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
                     report = None
                     current['health'] = 'unavailable'
+            finally:
+                db.execute('INSERT OR REPLACE INTO recovery_position VALUES(1,?,?)',
+                           (self.recovery.cursor,self.recovery.enrichment_cursor))
+        if report and self.business and not self.business_failed:
+            db.execute('SAVEPOINT business_scan')
+            try:
+                if self.recovered:
+                    self.business.sync()
+                if self.recovery and not self.recovery_failed:
+                    self.business.ingest(self.recovery.business_checked,self.recovery.business_results)
+                findings,self.business_summary=self.business.inspect(now)
+                current.update(findings)
+                db.execute('RELEASE business_scan')
+            except (OSError,sqlite3.Error,ValueError,TypeError,RecursionError):
+                db.execute('ROLLBACK TO business_scan')
+                db.execute('RELEASE business_scan')
+                self.business_failed=True
+        if self.business and (self.business_failed or not report):
+            current.update({key:r[0] for key,r in old.items() if key.startswith(('business','operation_multiple_effects:','effect_reused:','missing_operation:'))})
+            current['business-health:0']='business_unavailable'
         if report:
             previous = db.execute('SELECT max(latest) FROM activity').fetchone()[0]
             # Baseline can contain historical sends. Only later increases count.
@@ -145,13 +189,16 @@ class Monitor:
                 db.execute('INSERT OR REPLACE INTO activity VALUES (?,?)', (now // 86400, report['attempts']))
             for issue in report['issues']:
                 reason = issue['reason']
+                if self.business and not self.business_failed and reason in ('operation_multiple_effects','effect_reused','missing_operation'):
+                    continue
                 row = issue['lines'][0].split(':')[1]
                 # A WORKING update must not reset the missing-receipt clock.
                 group = 'waiting' if reason in ('missing_receipt', 'pending') else reason
                 current[group + ':' + row] = reason
         for key, reason in current.items():
             before, since, sent = old.get(key, (reason, now, 0))
-            fire = not sent and (not key.startswith('waiting:') or now - since >= self.grace)
+            delay = self.business_grace if key.startswith('business-wait:') else self.grace if key.startswith('waiting:') else 0
+            fire = not sent and now - since >= delay
             if fire:
                 changes.setdefault(('open', reason), []).append(int(key.split(':')[-1]) if ':' in key else 0)
             if key not in old or fire or reason != before:
@@ -161,7 +208,7 @@ class Monitor:
             for key in old.keys() - current.keys():
                 reason, _, sent = old[key]
                 db.execute('DELETE FROM active WHERE k=?', (key,))
-                if sent:
+                if sent and not (not self.business and key.startswith(('business-wait:','business_','business-health:'))):
                     change = 'cleared' if not current else 'changed'
                     changes.setdefault((change, reason), []).append(int(key.split(':')[-1]) if ':' in key else 0)
         if changes:
@@ -203,7 +250,7 @@ class Monitor:
         self.flush(now)
         queued = self.db.execute('SELECT count(*) FROM outbox').fetchone()[0]
         active, alerted = self.db.execute('SELECT count(*),coalesce(sum(notified),0) FROM active').fetchone()
-        status = 'delivery' if queued else 'unavailable' if not report or self.recovery_failed else 'review' if active else 'ok'
+        status = 'delivery' if queued else 'unavailable' if not report or self.recovery_failed or self.business_failed else 'review' if active else 'ok'
         days = self.db.execute('SELECT count(*) FROM activity WHERE day>=0').fetchone()[0]
         summary = dict(days_with_new_sends=days, status=status, text=self.t[status], active=active, alerted=alerted, queued=queued,
                        attempts=report['attempts'] if report else None, observed_at=now,
@@ -212,7 +259,9 @@ class Monitor:
             summary.update(recovered=self.recovered,recovery_available=not self.recovery_failed,
                            recovery_text=self.t['recovered'].format(count=self.recovered)
                            if not self.recovery_failed else self.t['recovery_error'])
-        return (2 if queued or not report or self.recovery_failed else int(bool(active))), summary
+        if self.business:
+            summary.update(business=self.business_summary,business_available=not self.business_failed and bool(report))
+        return (2 if queued or not report or self.recovery_failed or self.business_failed else int(bool(active))), summary
 
 
 def example(lang):
@@ -254,12 +303,38 @@ def recovery_example(lang):
     return 0
 
 
+def business_example(lang):
+    from business_outcomes import file_outcome
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder)
+        path=root/'sender.sqlite'
+        first=journal.begin(path,'demo','export',operation_id='export-1')
+        result={'task':{'id':'gateway-task','status':{'state':'COMPLETED'}}}
+        journal.observe(path,first,result)
+        with state(path) as db:
+            monitor=Monitor(path,db,lang,grace=0,demo=True,business=True)
+            emit(monitor.tick(0)[1])
+            for n in (1,2):
+                ref=first if n==1 else journal.begin(path,'demo','retry',operation_id='export-1')
+                output=('export-'+str(n)).encode()
+                file=root/('artifact-'+str(n)+'.txt')
+                file.write_bytes(output)
+                proof=file_outcome(ref,'export-1',dict(id='artifact-'+str(n),path=file.name,
+                                  size=len(output),sha256=hashlib.sha256(output).hexdigest()),root)
+                require(proof['status']=='confirmed','example artifact verification failed')
+                journal.observe(path,ref,result,effect_id=proof['effectId'])
+                emit(monitor.tick(30*n)[1])
+        emit(dict(example=True,writes=2,retry_authorized=False))
+    return 0
+
+
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument('--journal', type=Path)
     source.add_argument('--demo', action='store_true')
     source.add_argument('--recovery-demo', action='store_true')
+    source.add_argument('--business-demo', action='store_true')
     evidence = p.add_mutually_exclusive_group()
     evidence.add_argument('--receipts-db', type=Path, help='Read exact terminal receipts from a local SQLite database or view')
     evidence.add_argument('--receipt-url', help='Read exact terminal receipts from an authorized HTTPS endpoint')
@@ -271,6 +346,9 @@ def main(argv):
     p.add_argument('--once', action='store_true')
     p.add_argument('--interval', type=int, default=30, help='poll every 5–3600 seconds')
     p.add_argument('--grace', type=int, default=300, help='seconds since first observation, 0–604800')
+    p.add_argument('--business', action='store_true', help='Track exact downstream effects for every journal send')
+    p.add_argument('--business-grace', type=int, help='Separate wait before unconfirmed business alerts (default --grace)')
+    p.add_argument('--business-max-age', type=int, default=3600, help='Maximum age of explicit remote business observations in seconds')
     p.add_argument('--lang', choices=('en', 'zh-CN', 'es', 'pt-BR'), default='en')
     p.add_argument('--webhook', action='store_true', help='use A2A_ALERT_URL for HTTPS JSON delivery')
     args = p.parse_args(argv)
@@ -283,12 +361,19 @@ def main(argv):
             args.receipt_ca_file is not None and not args.receipt_url):
         print(t['setup'], file=sys.stderr)
         return 2
+    if ((args.business or args.business_grace is not None) and not args.journal or
+            args.business_grace is not None and (not args.business or not 0<=args.business_grace<=604800) or
+            not 60<=args.business_max_age<=604800):
+        print(t['setup'],file=sys.stderr)
+        return 2
+    if args.business_demo and not(args.webhook or args.cloud):
+        return business_example(args.lang)
     if args.recovery_demo and not(args.webhook or args.cloud):
         return recovery_example(args.lang)
     if args.demo and not args.webhook:
         return example(args.lang)
     try:
-        require(not args.demo and not args.recovery_demo and 5 <= args.interval <= 3600 and 0 <= args.grace <= 604800, 'options')
+        require(not args.demo and not args.recovery_demo and not args.business_demo and 5 <= args.interval <= 3600 and 0 <= args.grace <= 604800, 'options')
         url = os.getenv('A2A_ALERT_URL', '') if args.webhook or args.test_webhook else ''
         if args.webhook or args.test_webhook:
             target(url)
@@ -304,7 +389,8 @@ def main(argv):
             context = ssl.create_default_context(cafile=str(args.receipt_ca_file)) if args.receipt_ca_file else None
             receipt_source = RemoteSource(args.receipt_url, args.receipt_token_file, context) if args.receipt_url else None
             monitor = Monitor(path, db, args.lang, args.grace, url, receipts_db=args.receipts_db,
-                              receipt_source=receipt_source)
+                              receipt_source=receipt_source,business=args.business,
+                              business_grace=args.business_grace,business_max_age=args.business_max_age)
             if args.cloud:
                 from heartbeat import Heartbeat
                 beat = Heartbeat(path,db,t,args.pair)

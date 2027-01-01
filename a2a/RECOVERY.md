@@ -1,8 +1,8 @@
-# Exact receipt recovery and duplicate-write protection · v0.6.0
+# Exact receipt recovery and duplicate-write protection · v0.8.0
 
 [English](#en) · [简体中文](#zh-cn) · [Español](#es) · [Português (Brasil)](#pt-br)
 
-[Setup on the web](https://a2a-crucible.xyz/a2a-receipt-monitor/#watch) · [Sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.6.0/a2a-crucible-sender.zip) · [Integration code](#integration-code) · [SQLite receipt contract](#sqlite-receipt-contract)
+[Setup on the web](https://a2a-crucible.xyz/a2a-receipt-monitor/#watch) · [Sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.8.0/a2a-crucible-sender.zip) · [Integration code](#integration-code) · [SQLite receipt contract](#sqlite-receipt-contract)
 
 ## en
 
