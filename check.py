@@ -79,7 +79,9 @@ def a2a(rows):
     splits = [list(v.values()) for v in routes.values() if len(v) > 1]
     conflicts = [list(v.values()) for v in endings.values() if len(v) > 1]
     review = bool(splits or conflicts or changes or len(tasks) != len(endings))
-    return dict(result="review" if review else "ok", tasks=len(tasks),
+    return dict(result="review" if review else "ok", coverage="events_only",
+                attempts_reconciled=False, retry_authorized=False,
+                notice="No send ledger checked. Use reconcile to find missing attempts.", tasks=len(tasks),
                 terminal_observations=notices, completion_observations=completed_events,
                 distinct_completed_tasks=sum(set(v) == {"COMPLETED"} for v in endings.values()),
                 repeated_terminal_observations=repeated,
@@ -148,8 +150,40 @@ def portkey(rows):
                     missing_cost_lines=missing[:20], known_subtotal_usd=format(cents / 100, "f"))
 
 
+def check_receipts(args):
+    from reconcile import LIMIT, reconcile
+    p = argparse.ArgumentParser(description="Match A2A sends and receipts locally")
+    p.add_argument("files", nargs="*")
+    p.add_argument("--demo", action="store_true")
+    spec = p.parse_args(args)
+    if spec.demo and spec.files:
+        p.error("Choose files or --demo")
+    files = [Path(__file__).parent / "a2a/attempts.jsonl"] if spec.demo else spec.files
+    try:
+        require(1 <= len(files) <= 8 and files.count("-") <= 1, "use 1 to 8 files, stdin once")
+        remaining, data = LIMIT, []
+        for name in files:
+            if name == "-":
+                buf = sys.stdin.buffer.read(remaining + 1)
+            else:
+                with open(name, "rb") as f:
+                    buf = f.read(remaining + 1)
+            remaining -= len(buf)
+            require(remaining >= 0, "8 MiB combined limit")
+            data.append(buf)
+        report = reconcile(data)
+    except (OSError, ValueError, RecursionError, Invalid) as exc:
+        reason = str(exc) if type(exc) in (ValueError, Invalid) else "cannot read file as UTF-8"
+        print(json.dumps(dict(result="invalid", retry_authorized=False, reason=reason)), file=sys.stderr)
+        return 2
+    print(json.dumps(report))
+    return int(report["result"] == "review")
+
+
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] == ["reconcile"]:
+        return check_receipts(sys.argv[2:])
+    p = argparse.ArgumentParser(description=__doc__, epilog="For attempt coverage: check.py reconcile --demo or check.py reconcile FILE [FILE ...]")
     p.add_argument("tool", choices=("portkey", "a2a"))
     group = p.add_mutually_exclusive_group(required=True)
     group.add_argument("--demo", action="store_true")

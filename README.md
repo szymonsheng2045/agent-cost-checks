@@ -1,15 +1,20 @@
 # Agent cost checks
 
-Two small offline checks to run before calculating cost per task. Both work with Python 3.9+ and the standard library. No account, key or upload. [Download ZIP](https://github.com/szymonsheng2045/agent-cost-checks/archive/refs/heads/main.zip), unzip and open a terminal in the directory.
+Offline checks to run before calculating cost per task. All three work with Python 3.9+ and the standard library. No account, key or upload. [Download ZIP](https://github.com/szymonsheng2045/agent-cost-checks/archive/refs/heads/main.zip), unzip and open a terminal in the directory.
 
 | Question | Run | What the sample reveals |
 | --- | --- | --- |
+| [Could a retry hide a missing receipt?](a2a/RECONCILE.md) | `python3 check.py reconcile --demo` | Two sends, one reply, first attempt unresolved |
 | [Did a repeated A2A completion mean another task?](a2a/) | `python3 check.py a2a --demo` | Three observations cover two task IDs linked to one original message. |
 | [Can I sum this Portkey export?](portkey/) | `python3 check.py portkey --demo` | One duplicate ID, one missing price and USD 0.0075 in known costs. |
 
 The sample commands intentionally return **1**. Exit 0 means the selected checks found no review flags. Exit 1 means review the JSON output. Exit 2 means invalid input and no subtotal. To use real data replace `--demo` with a local JSONL path or `-` for standard input. On Windows use `py -3` in place of `python3`.
 
-Reports include aggregate counts and up to 20 example line references per finding. They omit identifiers, prompts and responses. Use a metadata-only export and keep it private. Limit each input to 100,000 lines and 4 MB per line. Run on a complete scope to catch overlap across files. No events or telemetry are sent.
+The original event and Portkey reports include aggregate counts and up to 20 example line references per finding. They omit identifiers, prompts and responses. Use a metadata-only export and keep it private. For those two commands, limit each input to 100,000 lines and 4 MB per line. For reconcile, use up to 8 files, 50,000 rows and 8 MiB combined. Run on a complete scope to catch overlap across files. No events or telemetry are sent.
+
+## Catch a lost reply
+
+A second send can complete while the first has no receipt. Start with the [browser checker](https://a2a-crucible.xyz/a2a-agent-compatibility-checker/#receipts) or run `python3 check.py reconcile sends.csv receipts.jsonl`. [Record sends automatically](a2a/RECONCILE.md) with the optional SQLite journal. Reconciliation includes every finding and file/line position. The earlier `a2a` command checks visible events only. It cannot tell whether every send has a receipt.
 
 ## Reproduce the tests
 

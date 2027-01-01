@@ -1,0 +1,3 @@
+{"kind":"send","scope":"shop/a","messageId":"order-7","attemptId":"first"}
+{"kind":"send","scope":"shop/a","messageId":"order-7","attemptId":"retry"}
+{"kind":"receipt","scope":"shop/a","messageId":"order-7","attemptId":"retry","taskId":"t2","state":"COMPLETED"}

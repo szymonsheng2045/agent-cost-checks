@@ -1,0 +1,85 @@
+"""Optional local recorder. One send() call must mean one physical attempt."""
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+from contextlib import closing
+from uuid import uuid4
+
+from reconcile import identifier, normalize, LIMIT, require
+
+
+def append(path, row):
+    normalize(row, 'journal')
+    path = Path(path)
+    fd = os.open(path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+    os.close(fd)
+    with closing(sqlite3.connect(path, timeout=5)) as db:
+        db.execute('PRAGMA synchronous=FULL')
+        with db:
+            db.execute('CREATE TABLE IF NOT EXISTS a2a_events(seq INTEGER PRIMARY KEY, data TEXT NOT NULL)')
+            db.execute('INSERT INTO a2a_events(data) VALUES (?)', (json.dumps(row, ensure_ascii=False),))
+
+
+def begin(path, scope, message_id):
+    """Commit first. A write failure stops the caller before dispatch."""
+    attempt = dict(scope=scope, messageId=message_id, attemptId=uuid4().hex)
+    append(path, dict(attempt, kind='send'))
+    return attempt
+
+
+def observe(path, attempt, event):
+    """Project one A2A envelope to identifiers and state only."""
+    _, (scope, msg), aid, (_, task, reply), state, context = normalize(
+        dict(attempt, kind='receipt', event=event), 'receipt')
+    require(identifier(aid), 'missing attemptId')
+    row = dict(kind='receipt', scope=scope, messageId=msg, attemptId=aid)
+    if reply:
+        row.update(replyId=reply)
+    else:
+        row.update(taskId=task, state=state, contextId=context)
+    append(path, row)
+
+
+async def send(path, scope, message_id, dispatch):
+    """Pass a zero-argument async function returning a Task/Message protobuf or JSON envelope."""
+    attempt = begin(path, scope, message_id)
+    result = await dispatch()
+    try:
+        if isinstance(result, dict):
+            event = result
+        else:
+            from google.protobuf.json_format import MessageToDict
+            name = result.DESCRIPTOR.name
+            event = MessageToDict(result)
+            if name in ('Task', 'Message'):
+                event = {name.lower(): event}
+        observe(path, attempt, event)
+    except Exception:
+        # A post-send telemetry failure must not turn a successful send into a retry.
+        print('Receipt not recorded. Hold retries and inspect the destination.', file=sys.stderr)
+    return result
+
+
+def export(path):
+    """Read one consistent snapshot. Refuse truncation and nonexistent databases."""
+    with closing(sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True)) as db:
+        buf = bytearray()
+        for n, (line,) in enumerate(db.execute('SELECT data FROM a2a_events ORDER BY seq'), 1):
+            require(n <= 50000, 'row limit')
+            data = (line + '\n').encode()
+            require(len(buf) + len(data) <= LIMIT, 'byte limit')
+            buf.extend(data)
+        require(buf, 'no attempts')
+        return bytes(buf)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        sys.exit("Usage: python3 journal.py /path/to/ledger.sqlite")
+    try:
+        sys.stdout.buffer.write(export(sys.argv[1]))
+    except (OSError, sqlite3.Error, ValueError, TypeError):
+        print("Cannot export complete journal. Check path and size limits.", file=sys.stderr)
+        sys.exit(2)

@@ -1,5 +1,7 @@
 # Three completions, two tasks, one original message
 
+**Did the first reply disappear?** [Reconcile outbound attempts with receipts](RECONCILE.md) to keep a successful retry from hiding a missing first result. This page covers event-only mode. Its `ok` result applies only to supplied events.
+
 From the [repository root](../), run `python3 check.py a2a --demo` on the [three sample observations](demo.jsonl). A review result exits 1.
 
 | Line | Observation | Effect |
