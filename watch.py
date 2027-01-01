@@ -1,4 +1,4 @@
-"""Continuous, local A2A receipt checks. HTTPS only with --webhook or --test-webhook."""
+"""Continuous, local A2A receipt checks. HTTPS only with --cloud, --webhook or --test-webhook."""
 import argparse
 import hashlib
 import http.client
@@ -15,7 +15,8 @@ from uuid import uuid4
 
 import journal
 from receipt_text import labels
-from reconcile import reconcile, require
+from reconcile import require
+from incremental import init, scan
 
 
 def emit(event):
@@ -54,12 +55,14 @@ def state(path):
         os.close(os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600))
         with closing(sqlite3.connect(name)) as db:
             db.executescript("""
+                CREATE TABLE IF NOT EXISTS revision(value TEXT);
                 CREATE TABLE IF NOT EXISTS activity(day INTEGER PRIMARY KEY, latest INTEGER);
                 CREATE TABLE IF NOT EXISTS checkpoint(size INTEGER, prefix TEXT);
                 CREATE TABLE IF NOT EXISTS active(k TEXT PRIMARY KEY, reason TEXT, since INTEGER, notified INTEGER);
                 CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, body TEXT, dest TEXT,
                                                   due INTEGER DEFAULT 0, failures INTEGER DEFAULT 0);
             """)
+            init(db)
             yield db
 
 
@@ -78,17 +81,17 @@ class Monitor:
         self.cached = self.report = None
 
     def read(self):
-        buf = journal.export(self.path)
-        previous = self.db.execute('SELECT * FROM checkpoint').fetchone()
-        if previous:
-            size, prefix = previous
-            require(len(buf) >= size and digest(buf[:size]) == prefix, 'journal changed')
-        if buf != self.cached:
-            report = reconcile([buf])
-            self.cached, self.report = buf, report
-        self.db.execute('DELETE FROM checkpoint')
-        self.db.execute('INSERT INTO checkpoint VALUES (?,?)', (len(buf), digest(buf)))
-        return self.report
+        self.db.execute('SAVEPOINT monitor_read')
+        try:
+            version, report = scan(self.db,self.path,self.cached)
+            self.db.execute('RELEASE monitor_read')
+        except Exception:
+            self.db.execute('ROLLBACK TO monitor_read')
+            self.db.execute('RELEASE monitor_read')
+            self.cached = None
+            raise
+        self.cached, self.report = (version,report),report
+        return report
 
     def enqueue(self, now, change, reason, rows):
         text = f"A2A · {self.t[change]} · {self.t[reason]} × {len(rows)}"
@@ -137,6 +140,9 @@ class Monitor:
                 if sent:
                     change = 'cleared' if not current else 'changed'
                     changes.setdefault((change, reason), []).append(int(key.split(':')[-1]) if ':' in key else 0)
+        if changes:
+            db.execute('DELETE FROM revision')
+            db.execute('INSERT INTO revision VALUES(?)', (uuid4().hex,))
         for (change, reason), rows in changes.items():
             self.enqueue(now, change, reason, sorted(rows))
         return report
@@ -168,6 +174,7 @@ class Monitor:
 
     def tick(self, now):
         with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
             report = self.inspect(now)
         self.flush(now)
         queued = self.db.execute('SELECT count(*) FROM outbox').fetchone()[0]
@@ -199,6 +206,8 @@ def main(argv):
     source.add_argument('--journal', type=Path)
     source.add_argument('--demo', action='store_true')
     source.add_argument('--test-webhook', action='store_true', help='send a single synthetic test to A2A_ALERT_URL')
+    p.add_argument('--cloud',action='store_true',help='Send incident counts and heartbeats to A2A Crucible')
+    p.add_argument('--pair',action='store_true',help='Replace the local cloud pairing after verification')
     p.add_argument('--once', action='store_true')
     p.add_argument('--interval', type=int, default=30, help='poll every 5–3600 seconds')
     p.add_argument('--grace', type=int, default=300, help='seconds since first observation, 0–604800')
@@ -206,6 +215,9 @@ def main(argv):
     p.add_argument('--webhook', action='store_true', help='use A2A_ALERT_URL for HTTPS JSON delivery')
     args = p.parse_args(argv)
     t = texts(args.lang)
+    if (args.pair and not args.cloud) or (args.cloud and (not args.journal or args.interval>120 or args.once)):
+        print(t['setup'], file=sys.stderr)
+        return 2
     if args.demo and not args.webhook:
         return example(args.lang)
     try:
@@ -223,8 +235,18 @@ def main(argv):
         path = args.journal.resolve()
         with state(path) as db:
             monitor = Monitor(path, db, args.lang, args.grace, url)
+            if args.cloud:
+                from heartbeat import Heartbeat
+                beat = Heartbeat(path,db,t,args.pair)
             while True:
                 code, summary = monitor.tick(int(time.time()))
+                if args.cloud:
+                    error = beat.tick(int(time.time()),summary)
+                    summary['cloud'] = t['cloud_error'] if error else t['cloud_ok']
+                    summary['cloud_status'] = error or 204
+                    if error in (401,403,404) and beat.pending:
+                        emit(summary)
+                        return 2
                 emit(summary)
                 if args.once:
                     return code

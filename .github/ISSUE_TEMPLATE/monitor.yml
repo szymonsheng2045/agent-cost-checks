@@ -30,12 +30,12 @@ body:
   - type: dropdown
     id: budget
     attributes:
-      label: "Optional proposal · 意向调研 · Propuesta · Proposta — USD 9/month, 3 workflows"
-      description: "Remote heartbeat alerts and 30-day history. Research only. No purchase."
+      label: "Optional proposal · 意向调研 · Propuesta · Proposta — USD 15/month, 3 workflows"
+      description: "Remote heartbeat alerts and 30-day history. Feedback only. Do not post keys or logs."
       options:
         - "Local is enough · 本地够用 · Basta local · Local basta"
         - "Interested, no buying authority · 感兴趣无决策权 · Sin autoridad de compra · Sem poder de compra"
-        - "I control the budget and would pilot at USD 9/month · 可拍板愿试付 · Autorizaría un piloto · Autorizaria um piloto"
+        - "I control the budget and would pilot at USD 15/month · 可拍板愿试付 · Autorizaría un piloto · Autorizaria um piloto"
         - "Other price or requirement · 其他条件 · Otra condición · Outra condição"
   - type: textarea
     id: need
