@@ -1,0 +1,43 @@
+name: Report a retry check
+description: Share a first test, a later use or an integration blocker without uploading logs.
+title: "[Retry check] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is **public**. Use a general description only. Please omit logs, files, prompts, credentials, customer names, IDs, internal links and exact incident details.
+        For another run of the same test, update your existing issue. For a different job or a later change, a note in that thread is enough.
+  - type: dropdown
+    id: path
+    attributes:
+      label: Where did you start?
+      options:
+        - HTTPX transport probe
+        - Celery retry handoff
+        - Another integration
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: What did you actually run?
+      options:
+        - Could not run the example
+        - Only the example or a repeat of it
+        - First check against my own test case
+        - Another job or a later configuration change
+        - Integrated into a recurring check
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What changed your decision, or where did you get stuck?
+      description: One sentence is enough. What did you check manually last time, and what still took work?
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: What do you use for this today, if anything?
+      description: Optional. A script, an existing paid tool or no action are all useful answers. If there was a budget decision, what outcome mattered?

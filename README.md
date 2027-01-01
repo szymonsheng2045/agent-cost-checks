@@ -26,6 +26,10 @@ A second send can complete while the first has no receipt. Start with the [brows
 
 ## Try a failure case
 
+- [HTTPX transport probe](examples/httpx/) compares request hooks with calls below an opt-in 503 retry layer. Includes a regression test for your next policy change.
+- [Celery handoff](examples/celery/) runs two worker processes to show why a successful retry can leave one missing reply.
+
+
 - [Five independent CSV snapshots](examples/receipts/) cover a lost reply, three reads, a manual retry, a late receipt and separate senders.
 - [Google ADK experiment](examples/adk/) compares wire IDs, one session key and a caller-owned request ID across three explicit runs. No model required.
 
