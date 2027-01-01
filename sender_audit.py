@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 
 import journal
+from recovery import HEADER, encode_reference
 from reconcile import identifier, reconcile, require, unique
 
 
@@ -48,14 +49,16 @@ def _warn():
 class SenderAudit:
     """One trusted destination and sender scope per dedicated client."""
 
-    def __init__(self, path, *, scope, endpoint, tenant="", require_operations=False):
+    def __init__(self, path, *, scope, endpoint, tenant="", require_operations=False, hold_retries=False, bind_attempt=False):
         require(identifier(scope) and (tenant == "" or identifier(tenant)), "Invalid sender scope or tenant")
         self.path = Path(path).resolve()
         self.scope, self.tenant = scope, tenant
         self.endpoint = httpx.URL(endpoint)
         require(self.endpoint.is_absolute_url and self.endpoint.scheme in ("http", "https")
                 and not self.endpoint.userinfo and not self.endpoint.fragment, "Invalid RPC URL")
-        self.require_operations = require_operations
+        self.require_operations = require_operations or hold_retries or bind_attempt
+        self.hold_retries = hold_retries
+        self.bind_attempt = bind_attempt
         self._operation = ContextVar("a2a_operation", default=None)
         self._pending = weakref.WeakKeyDictionary()
 
@@ -108,8 +111,13 @@ class SenderAudit:
         binding = self._operation.get()
         require(binding != [], "Operation context has ended")
         require(binding or not self.require_operations, "A caller operation ID is required before sending")
+        if self.bind_attempt:
+            require(HEADER not in request.headers, "Reserved receipt binding header")
         ref = await asyncio.to_thread(journal.begin, self.path, self.scope, msg,
-                                      operation_id=binding[0] if binding else None)
+                                      operation_id=binding[0] if binding else None,
+                                      hold_retries=self.hold_retries)
+        if self.bind_attempt:
+            request.headers[HEADER] = encode_reference(ref,binding[0])
         self._pending[request] = (rid, ref, None)
 
     async def _after(self, response):

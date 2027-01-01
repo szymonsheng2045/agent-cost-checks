@@ -6,7 +6,9 @@ Try a delayed reply offline with `python3 check.py watch --demo` from source or 
 
 [English](#en) · [简体中文](#zh-cn) · [Español](#es) · [Português (Brasil)](#pt-br)
 
-[ZIP · v0.5.0](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.5.0/a2a-crucible-sender.zip) · [ADK](https://github.com/szymonsheng2045/agent-cost-checks/blob/v0.5.0/examples/adk/automatic.py) · [HTTPX event hooks](https://www.python-httpx.org/advanced/event-hooks/)
+[ZIP · v0.6.0](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.6.0/a2a-crucible-sender.zip) · [ADK](https://github.com/szymonsheng2045/agent-cost-checks/blob/v0.5.0/examples/adk/automatic.py) · [HTTPX event hooks](https://www.python-httpx.org/advanced/event-hooks/)
+
+[Optional exact receipt binding and repeat-dispatch protection / 自动恢复与防重复 / Recuperación / Recuperação](RECOVERY.md)
 
 ## en
 

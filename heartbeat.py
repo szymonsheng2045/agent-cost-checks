@@ -41,7 +41,7 @@ class Heartbeat:
 
     def tick(self, now, summary):
         counts = dict(self.db.execute('SELECT reason,count(*) FROM active WHERE notified=1 GROUP BY reason'))
-        health = 'unavailable' if summary['attempts'] is None else 'ok'
+        health = 'unavailable' if summary['attempts'] is None or summary.get('recovery_available') is False else 'ok'
         if summary['queued']:
             counts['delivery'] = 1
         revision = self.db.execute('SELECT value FROM revision').fetchone()

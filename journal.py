@@ -22,14 +22,38 @@ def append(path, row):
             db.execute('INSERT INTO a2a_events(data) VALUES (?)', (json.dumps(row, ensure_ascii=False),))
 
 
-def begin(path, scope, message_id, *, operation_id=None):
+class RetryHeld(ValueError):
+    """An operation already has a recorded attempt. Inspect the original result."""
+
+def begin(path, scope, message_id, *, operation_id=None, hold_retries=False):
     """Commit first. A write failure stops the caller before dispatch."""
     attempt = dict(scope=scope, messageId=message_id, attemptId=uuid4().hex)
     row = dict(attempt, kind='send')
     if operation_id is not None:
         require(identifier(operation_id), 'invalid operation ID')
         row['operationId'] = operation_id
-    append(path, row)
+    if not hold_retries:
+        append(path, row)
+        return attempt
+    require(identifier(operation_id), 'stable operation required before dispatch')
+    normalize(row, 'guarded send')
+    path = Path(path)
+    fd = os.open(path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+    os.close(fd)
+    with closing(sqlite3.connect(path, timeout=5)) as db:
+        db.execute('PRAGMA synchronous=FULL')
+        db.execute('BEGIN IMMEDIATE')
+        db.execute('CREATE TABLE IF NOT EXISTS a2a_events(seq INTEGER PRIMARY KEY, data TEXT NOT NULL)')
+        prior = db.execute("""SELECT 1 FROM a2a_events
+             WHERE json_extract(data,'$.kind')='send'
+             AND json_extract(data,'$.scope')=?
+             AND (coalesce(json_extract(data,'$.operationId'),json_extract(data,'$.operation_id'))=?
+                  OR coalesce(json_extract(data,'$.messageId'),json_extract(data,'$.message_id'))=?)
+             LIMIT 1""", (scope, operation_id, message_id)).fetchone()
+        if prior:
+            raise RetryHeld('Operation already has a recorded attempt. Hold dispatch and check the destination.')
+        db.execute('INSERT INTO a2a_events(data) VALUES (?)',(json.dumps(row,ensure_ascii=False),))
+        db.commit()
     return attempt
 
 
@@ -49,10 +73,10 @@ def observe(path, attempt, event, *, effect_id=None):
     append(path, row)
 
 
-async def send(path, scope, message_id, dispatch, *, operation_id=None):
-    """Pass a zero-argument async function returning a Task/Message protobuf or JSON envelope."""
-    attempt = begin(path, scope, message_id, operation_id=operation_id)
-    result = await dispatch()
+async def send(path, scope, message_id, dispatch, *, operation_id=None, hold_retries=False, pass_attempt=False):
+    """Optional guard; pass_attempt=True supplies the exact reference to the async callback."""
+    attempt = begin(path, scope, message_id, operation_id=operation_id, hold_retries=hold_retries)
+    result = await (dispatch(dict(attempt)) if pass_attempt else dispatch())
     try:
         if isinstance(result, dict):
             event = result

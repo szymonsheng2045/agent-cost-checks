@@ -17,6 +17,7 @@ import journal
 from receipt_text import labels
 from reconcile import require
 from incremental import init, scan
+from recovery import Recovery, execute_once
 
 
 def emit(event):
@@ -73,12 +74,15 @@ def texts(lang):
 
 
 class Monitor:
-    def __init__(self, path, db, lang='en', grace=300, url='', post=deliver, output=emit, demo=False):
+    def __init__(self, path, db, lang='en', grace=300, url='', post=deliver, output=emit, demo=False, receipts_db=None):
         self.path, self.db, self.t = path, db, texts(lang)
         self.url, self.post, self.output = url, post, output
         self.grace, self.demo = grace, demo
         self.dest = digest(url.encode()) if url else ''
         self.cached = self.report = None
+        self.recovery = Recovery(path, receipts_db) if receipts_db is not None else None
+        self.recovered = 0
+        self.recovery_failed = False
 
     def read(self):
         self.db.execute('SAVEPOINT monitor_read')
@@ -112,6 +116,23 @@ class Monitor:
             # Never close an incident on an incomplete scan.
             report = None
             current['health'] = 'unavailable'
+        self.recovered = 0
+        self.recovery_failed = False
+        if report and self.recovery is not None:
+            try:
+                self.recovered = self.recovery.recover(report)
+                if self.recovered:
+                    report = self.read()
+            except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
+                self.recovery_failed = True
+                current['recovery-health'] = 'unavailable'
+                self.cached = None
+                # If the journal was changed, only close incidents on a new verified scan.
+                try:
+                    report = self.read()
+                except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
+                    report = None
+                    current['health'] = 'unavailable'
         if report:
             previous = db.execute('SELECT max(latest) FROM activity').fetchone()[0]
             # Baseline can contain historical sends. Only later increases count.
@@ -179,12 +200,16 @@ class Monitor:
         self.flush(now)
         queued = self.db.execute('SELECT count(*) FROM outbox').fetchone()[0]
         active, alerted = self.db.execute('SELECT count(*),coalesce(sum(notified),0) FROM active').fetchone()
-        status = 'delivery' if queued else 'unavailable' if not report else 'review' if active else 'ok'
+        status = 'delivery' if queued else 'unavailable' if not report or self.recovery_failed else 'review' if active else 'ok'
         days = self.db.execute('SELECT count(*) FROM activity WHERE day>=0').fetchone()[0]
         summary = dict(days_with_new_sends=days, status=status, text=self.t[status], active=active, alerted=alerted, queued=queued,
                        attempts=report['attempts'] if report else None, observed_at=now,
                        retry_authorized=False, demo=self.demo)
-        return (2 if queued or not report else int(bool(active))), summary
+        if self.recovery is not None:
+            summary.update(recovered=self.recovered,recovery_available=not self.recovery_failed,
+                           recovery_text=self.t['recovered'].format(count=self.recovered)
+                           if not self.recovery_failed else self.t['recovery_error'])
+        return (2 if queued or not report or self.recovery_failed else int(bool(active))), summary
 
 
 def example(lang):
@@ -200,11 +225,39 @@ def example(lang):
     return 0
 
 
+def recovery_example(lang):
+    with tempfile.TemporaryDirectory() as folder:
+        path, source = Path(folder)/'sender.sqlite', Path(folder)/'receiver.sqlite'
+        first = journal.begin(path,'demo','first',operation_id='business')
+        journal.begin(path,'demo','before-dispatch',operation_id='other')
+        with state(path) as db, closing(sqlite3.connect(source)) as peer:
+            peer.execute('CREATE TABLE ledger(id TEXT PRIMARY KEY)')
+            from recovery import init_receiver
+            init_receiver(peer)
+            peer.commit()
+            monitor = Monitor(path,db,lang,grace=0,demo=True,receipts_db=source)
+            emit(monitor.tick(0)[1])
+
+            def apply(tx):
+                tx.execute("INSERT INTO ledger VALUES('entry')")
+                return {'task':{'id':'result','status':{'state':'COMPLETED'}}},'entry'
+            execute_once(peer,first,'business',{'amount':1},apply)
+            retry = journal.begin(path,'demo','retry',operation_id='business')
+            assert execute_once(peer,retry,'business',{'amount':1},apply).reused
+            emit(monitor.tick(30)[1])
+            emit(monitor.tick(60)[1])
+            emit(dict(example=True,writes=peer.execute('SELECT count(*) FROM ledger').fetchone()[0],
+                      retry_authorized=False))
+    return 0
+
+
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument('--journal', type=Path)
     source.add_argument('--demo', action='store_true')
+    source.add_argument('--recovery-demo', action='store_true')
+    p.add_argument('--receipts-db', type=Path, help='Read exact terminal receipts from a local SQLite database or view')
     source.add_argument('--test-webhook', action='store_true', help='send a single synthetic test to A2A_ALERT_URL')
     p.add_argument('--cloud',action='store_true',help='Send incident counts and heartbeats to A2A Crucible')
     p.add_argument('--pair',action='store_true',help='Replace the local cloud pairing after verification')
@@ -218,10 +271,15 @@ def main(argv):
     if (args.pair and not args.cloud) or (args.cloud and (not args.journal or args.interval>120 or args.once)):
         print(t['setup'], file=sys.stderr)
         return 2
+    if args.receipts_db is not None and not args.journal:
+        print(t['setup'], file=sys.stderr)
+        return 2
+    if args.recovery_demo and not(args.webhook or args.cloud):
+        return recovery_example(args.lang)
     if args.demo and not args.webhook:
         return example(args.lang)
     try:
-        require(not args.demo and 5 <= args.interval <= 3600 and 0 <= args.grace <= 604800, 'options')
+        require(not args.demo and not args.recovery_demo and 5 <= args.interval <= 3600 and 0 <= args.grace <= 604800, 'options')
         url = os.getenv('A2A_ALERT_URL', '') if args.webhook or args.test_webhook else ''
         if args.webhook or args.test_webhook:
             target(url)
@@ -234,7 +292,7 @@ def main(argv):
             return 0
         path = args.journal.resolve()
         with state(path) as db:
-            monitor = Monitor(path, db, args.lang, args.grace, url)
+            monitor = Monitor(path, db, args.lang, args.grace, url, receipts_db=args.receipts_db)
             if args.cloud:
                 from heartbeat import Heartbeat
                 beat = Heartbeat(path,db,t,args.pair)

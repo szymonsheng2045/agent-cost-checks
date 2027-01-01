@@ -3,48 +3,56 @@
     "open": "Alert",
     "cleared": "Condition cleared",
     "changed": "Condition ended, other findings remain",
-    "unavailable": "Full journal unreadable, changed or over limit",
+    "unavailable": "Journal or receipt source unavailable, changed or over limit",
     "delivery": "Notifications queued. Check destination, original URL and connectivity",
     "setup": "Check settings, HTTPS URL, permissions, POSIX lock or another watcher",
     "test": "Test notification. No live data",
     "pair": "Paste the sender key (hidden):",
     "cloud_ok": "Heartbeat accepted",
-    "cloud_error": "Cloud unavailable. Check pairing, clock and access. Local checks continue while running."
+    "cloud_error": "Cloud unavailable. Check pairing, clock and access. Local checks continue while running.",
+    "recovered": "Recovered or enriched {count} exact receipt(s).",
+    "recovery_error": "Receipt source unreadable or ambiguous. Pending cases remain under review."
   },
   "zh-CN": {
     "open": "告警",
     "cleared": "该异常已解除",
     "changed": "该异常已结束，仍有其他问题",
-    "unavailable": "账本无法完整读取、历史被改写或超限",
+    "unavailable": "账本或回执来源不可读、历史被改写或超限",
     "delivery": "通知待发送，请检查目标、原始地址和网络",
     "setup": "请检查参数、HTTPS 地址、权限、POSIX 文件锁或重复运行的进程",
     "test": "测试通知，未使用实际数据",
     "pair": "粘贴发送端密钥（输入隐藏）",
     "cloud_ok": "心跳已接收",
-    "cloud_error": "云端连接未成功。检查配对、时钟和权限，进程运行时继续本地核查。"
+    "cloud_error": "云端连接未成功。检查配对、时钟和权限，进程运行时继续本地核查。",
+    "recovered": "已恢复或补全 {count} 条精确回执。",
+    "recovery_error": "回执来源不可读或存在歧义，未决任务继续核查。"
   },
   "es": {
     "open": "Alerta",
     "cleared": "Incidencia cerrada",
     "changed": "Incidencia cerrada, quedan otras pendientes",
-    "unavailable": "No se puede leer el registro completo, cambió el historial o se superó el límite",
+    "unavailable": "Registro o fuente de respuestas inaccesible, modificada o fuera de límites",
     "delivery": "Avisos en cola. Revisa el destino, la URL original y la conexión",
     "setup": "Revisa los parámetros, la URL HTTPS, los permisos, el bloqueo POSIX y otros procesos",
     "test": "Aviso de prueba sin datos reales",
     "pair": "Pega la clave del emisor (oculta)",
     "cloud_ok": "Señal aceptada",
-    "cloud_error": "Revisa la conexión, el reloj y los permisos. El proceso mantiene la revisión local."
+    "cloud_error": "Revisa la conexión, el reloj y los permisos. El proceso mantiene la revisión local.",
+    "recovered": "Respuestas exactas recuperadas o completadas: {count}.",
+    "recovery_error": "Fuente de respuestas inaccesible o ambigua. Los casos pendientes siguen en revisión."
   },
   "pt-BR": {
     "open": "Alerta",
     "cleared": "Ocorrência encerrada",
     "changed": "Ocorrência encerrada, ainda há pendências",
-    "unavailable": "Não foi possível ler o registro completo. Verifique alterações e limites",
+    "unavailable": "Registro ou fonte de recibos inacessível, alterado ou acima do limite",
     "delivery": "Avisos na fila. Verifique o destino, a URL original e a conexão",
     "setup": "Confira os parâmetros, a URL HTTPS, as permissões, o bloqueio POSIX e outros processos",
     "test": "Notificação de teste sem dados reais",
     "pair": "Cole a chave do remetente (oculta)",
     "cloud_ok": "Sinal recebido",
-    "cloud_error": "Confira a conexão, o relógio e as permissões. O processo mantém a verificação local."
+    "cloud_error": "Confira a conexão, o relógio e as permissões. O processo mantém a verificação local.",
+    "recovered": "Recibos exatos recuperados ou complementados: {count}.",
+    "recovery_error": "Fonte de recibos inacessível ou ambígua. Casos pendentes continuam em revisão."
   }
 }
