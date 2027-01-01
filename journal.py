@@ -22,19 +22,26 @@ def append(path, row):
             db.execute('INSERT INTO a2a_events(data) VALUES (?)', (json.dumps(row, ensure_ascii=False),))
 
 
-def begin(path, scope, message_id):
+def begin(path, scope, message_id, *, operation_id=None):
     """Commit first. A write failure stops the caller before dispatch."""
     attempt = dict(scope=scope, messageId=message_id, attemptId=uuid4().hex)
-    append(path, dict(attempt, kind='send'))
+    row = dict(attempt, kind='send')
+    if operation_id is not None:
+        require(identifier(operation_id), 'invalid operation ID')
+        row['operationId'] = operation_id
+    append(path, row)
     return attempt
 
 
-def observe(path, attempt, event):
+def observe(path, attempt, event, *, effect_id=None):
     """Project one A2A envelope to identifiers and state only."""
-    _, (scope, msg), aid, (_, task, reply), state, context = normalize(
+    _, (scope, msg), aid, (_, task, reply), state, context, *_ = normalize(
         dict(attempt, kind='receipt', event=event), 'receipt')
     require(identifier(aid), 'missing attemptId')
     row = dict(kind='receipt', scope=scope, messageId=msg, attemptId=aid)
+    if effect_id is not None:
+        require(identifier(effect_id), 'invalid effect ID')
+        row['effectId'] = effect_id
     if reply:
         row.update(replyId=reply)
     else:
@@ -42,9 +49,9 @@ def observe(path, attempt, event):
     append(path, row)
 
 
-async def send(path, scope, message_id, dispatch):
+async def send(path, scope, message_id, dispatch, *, operation_id=None):
     """Pass a zero-argument async function returning a Task/Message protobuf or JSON envelope."""
-    attempt = begin(path, scope, message_id)
+    attempt = begin(path, scope, message_id, operation_id=operation_id)
     result = await dispatch()
     try:
         if isinstance(result, dict):

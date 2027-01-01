@@ -10,6 +10,10 @@ python3 check.py reconcile --demo
 
 The [three-line fixture](attempts.jsonl) has two sends and one completed task. Expect exit **1**, two attempts and one unresolved attempt on line 1. Try changing the receipt's attemptId from retry to first. The missing receipt moves to line 2. The original message ID alone cannot assign this response.
 
+## Does your SDK generate a new message ID on each call?
+
+[Use operationId to group the same business action](OPERATIONS.md). In that mode, preserve each outbound messageId on the send and its receipts and put the stable caller key on every send. The shared-message example below covers clients that preserve the original wire ID.
+
 ## Use existing logs
 
 ```sh

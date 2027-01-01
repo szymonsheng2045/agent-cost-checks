@@ -1,0 +1,7 @@
+kind,scope,messageId,attemptId,operationId,taskId,state,effectId
+send,shop/a,wire-1,a,refund-7,,,
+send,shop/a,wire-2,b,refund-7,,,
+receipt,shop/a,wire-2,b,,t2,COMPLETED,entry-2
+receipt,shop/a,wire-1,a,,t1,COMPLETED,entry-1
+send,shop/a,wire-3,c,refund-8,,,
+receipt,shop/a,wire-3,c,,t3,COMPLETED,entry-3

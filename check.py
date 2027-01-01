@@ -155,6 +155,7 @@ def check_receipts(args):
     p = argparse.ArgumentParser(description="Match A2A sends and receipts locally")
     p.add_argument("files", nargs="*")
     p.add_argument("--demo", action="store_true")
+    p.add_argument("--require-operations", action="store_true", help="Review sends missing operationId")
     spec = p.parse_args(args)
     if spec.demo and spec.files:
         p.error("Choose files or --demo")
@@ -171,7 +172,7 @@ def check_receipts(args):
             remaining -= len(buf)
             require(remaining >= 0, "8 MiB combined limit")
             data.append(buf)
-        report = reconcile(data)
+        report = reconcile(data, require_operations=spec.require_operations)
     except (OSError, ValueError, RecursionError, Invalid) as exc:
         reason = str(exc) if type(exc) in (ValueError, Invalid) else "cannot read file as UTF-8"
         print(json.dumps(dict(result="invalid", retry_authorized=False, reason=reason)), file=sys.stderr)

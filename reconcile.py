@@ -3,9 +3,12 @@ import csv
 import io
 import json
 
+from operation_audit import audit
+
 LIMIT = 8 * 1024 * 1024
 FIELDS = ('kind', 'scope', 'messageId', 'attemptId', 'taskId', 'state', 'contextId', 'replyId')
-ALIASES = {'message_id': 'messageId', 'attempt_id': 'attemptId',
+ALIASES = {'operation_id': 'operationId', 'effect_id': 'effectId',
+           'message_id': 'messageId', 'attempt_id': 'attemptId',
            'task_id': 'taskId', 'context_id': 'contextId', 'reply_id': 'replyId'}
 TERMINAL = {'COMPLETED', 'CANCELED', 'FAILED', 'REJECTED', 'REPLIED'}
 STATES = TERMINAL | {'SUBMITTED', 'WORKING', 'INPUT_REQUIRED', 'AUTH_REQUIRED'}
@@ -62,7 +65,11 @@ def normalize(raw, loc):
                 f'{loc}: check taskId, contextId and state')
         state = state.removeprefix('TASK_STATE_')
         require(state in STATES - {'REPLIED'}, f'{loc}: unknown task state')
-    return kind, (scope, msg), attempt, (scope, task, reply), state, context
+    operation, effect = r.get('operationId', ''), r.get('effectId', '')
+    require(operation == '' or identifier(operation), f'{loc}: invalid operationId')
+    require(effect == '' or (kind == 'receipt' and identifier(effect)), f'{loc}: invalid effectId')
+    return (kind, (scope, msg), attempt, (scope, task, reply), state, context,
+            operation, effect, 'operationId' in r or 'effectId' in r)
 
 
 def records(buffers):
@@ -98,7 +105,8 @@ def records(buffers):
             yield loc, normalize(raw, loc)
 
 
-def reconcile(buffers):
+def reconcile(buffers, *, require_operations=False):
+    business = []
     attempts, results, messages = {}, {}, {}
     observations = repeated = missing_links = 0
     issues = []
@@ -106,7 +114,8 @@ def reconcile(buffers):
     def flag(reason, lines):
         issues.append(dict(reason=reason, lines=lines))
 
-    for loc, (kind, key, aid, target, state, context) in records(buffers):
+    for loc, (kind, key, aid, target, state, context, operation, effect, declared) in records(buffers):
+        business.append((kind, (*key, aid), target, loc, operation, effect, declared))
         if not aid:
             missing_links += 1
             flag('missing_attempt_id', [loc])
@@ -160,8 +169,9 @@ def reconcile(buffers):
         for group, reason in [('contexts', 'context_conflict'), ('states', 'terminal_conflict')]:
             if len(result[group]) > 1:
                 flag(reason, list(result[group].values()))
+    summary = audit(business, flag, require_operations)
     return dict(schema='a2a-receipts-v1', result='review' if issues else 'ok',
                 attempts=sends, matched=matched, unresolved=unresolved,
                 observations=observations + missing_links, unlinked=missing_links,
                 distinct_results=len(results), repeated_observations=repeated,
-                retry_authorized=False, issues=issues)
+                retry_authorized=False, issues=issues, **({'operations': summary} if summary else {}))

@@ -4,7 +4,7 @@ One caller wants a stock check. The first reply times out. The caller deliberate
 
 ## Reproduce without a model
 
-Download the [repository](https://github.com/szymonsheng2045/agent-cost-checks/archive/refs/tags/v0.1.0.zip), extract it and run these commands from its root. Tested on Python 3.11. Package installation uses the network. The test uses HTTPX MockTransport in memory. No API keys, remote agent, model or payment required.
+Download the [repository](https://github.com/szymonsheng2045/agent-cost-checks/archive/refs/heads/main.zip), extract it and run these commands from its root. Tested on Python 3.11. Package installation uses the network. The test uses HTTPX MockTransport in memory. No API keys, remote agent, model or payment required.
 
 ```sh
 python3.11 -m venv .venv
@@ -29,9 +29,20 @@ All three messages had different wire IDs. The first two had no context ID. The 
 | After a simulated verified lookup, wire IDs | ok | Each wire message has a receipt. This misses the split for A. |
 | After that lookup, caller keys | multiple_results | t1 and t2 both belong to A. B is separate. |
 
+## Check the same runs with the local journal
+
+With the packages above, run these commands from the repository root.
+
+```sh
+.venv/bin/python examples/adk/operations.py > adk.jsonl
+.venv/bin/python check.py reconcile --require-operations adk.jsonl
+```
+
+The timeout is intentional. The first program verifies the missing receipt, attaches the mock’s withheld reply and exports the recovered snapshot. The checker returns exit 1 with three matches, two requests, one request with multiple results and zero requests with posting evidence. The receiver is mocked and sequential. Production callers must retain each attempt reference separately for concurrent flows.
+
 ## Map this to a real sender
 
-Before dispatch, persist a local key for the authorized request. Use a fresh attempt ID per physical send and keep a mapping to the outbound wire ID. Keep that wire ID intact. In the [offline export](../../a2a/RECONCILE.md), use the **local original request** as the normalized messageId within its trusted sender scope. A new request gets its own key even when the text is identical. Recovery reads keep the old attempt ID.
+Before dispatch, persist a local key for the authorized request. Use a fresh attempt ID per physical send and keep a mapping to the outbound wire ID. Keep that wire ID intact. In the [offline export](../../a2a/OPERATIONS.md), set **operationId** on sends to the local original request key and keep the wire ID in messageId. A new request gets its own key even when the text is identical. Recovery reads keep the old attempt ID.
 
 The test supplies the mapping as ground truth. It does not recover it from logs. If all you retained was a transcript, leave the relationship unknown. Avoid merging by text, time or session. No outcome here proves duplicate execution, charges or permission to retry.
 

@@ -17,13 +17,15 @@ CHECK = Path(__file__).resolve().parents[2] / "check.py"
 INTENTS = ["request-A", "request-A", "request-B"]
 
 
-async def exercise():
+async def exercise(recorder=None):
     messages, tasks = [], []
 
     def peer(request):
         rpc = json.loads(request.content)
         assert request.url.host == "peer.invalid" and rpc["method"] == "SendMessage"
         messages.append(rpc["params"]["message"])
+        if recorder:
+            recorder.before(operation, messages[-1]["messageId"])
         n = len(messages)
         task = {
             "id": f"t{n}", "contextId": "c",
@@ -35,6 +37,8 @@ async def exercise():
         tasks.append(task)  # independent fixture record, including the withheld reply
         if n == 1:
             raise httpx.ReadTimeout("simulated reply loss", request=request)
+        if recorder:
+            recorder.returned(task)
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": rpc["id"], "result": {"task": task},
         })
@@ -53,7 +57,7 @@ async def exercise():
         agent = RemoteA2aAgent(name="peer", agent_card=card, a2a_client_factory=factory)
         async with InMemoryRunner(agent=agent, app_name="lab") as runner:
             session = await runner.session_service.create_session(app_name="lab", user_id="u")
-            for index, _ in enumerate(INTENTS):
+            for index, operation in enumerate(INTENTS):
                 msg = types.Content(role="user", parts=[types.Part(text="check stock")])
                 events = [e async for e in runner.run_async(
                     user_id="u", session_id=session.id, new_message=msg

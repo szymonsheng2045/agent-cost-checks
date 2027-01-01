@@ -16,6 +16,10 @@ The original event and Portkey reports include aggregate counts and up to 20 exa
 
 A second send can complete while the first has no receipt. Start with the [browser checker](https://a2a-crucible.xyz/a2a-agent-compatibility-checker/#receipts) or run `python3 check.py reconcile sends.csv receipts.jsonl`. [Record sends automatically](a2a/RECONCILE.md) with the optional SQLite journal. Reconciliation includes every finding and file/line position. The earlier `a2a` command checks visible events only. It cannot tell whether every send has a receipt.
 
+## One business request, different wire IDs
+
+[Check for multiple results or destination postings](a2a/OPERATIONS.md) with a stable caller key. Run `python3 check.py reconcile --require-operations a2a/operations.csv`. Expect three matches, two business requests, one flagged request and exit 1. A [local SQLite control](examples/refund_ledger.py) tests both a reused and a new posting.
+
 ## Try a failure case
 
 - [Five independent CSV snapshots](examples/receipts/) cover a lost reply, three reads, a manual retry, a late receipt and separate senders.
