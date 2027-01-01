@@ -1,6 +1,6 @@
-# Verify downstream business outcomes · v0.8.0
+# Verify downstream business outcomes · v0.8.1
 
-[Download Python ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.8.0/a2a-crucible-sender.zip) · [Browser setup](https://a2a-crucible.xyz/a2a-receipt-monitor/) · [HTTPS receipt integration](REMOTE.md)
+[Download Python ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.8.1/a2a-crucible-sender.zip) · [Browser setup](https://a2a-crucible.xyz/a2a-receipt-monitor/) · [HTTPS receipt integration](REMOTE.md)
 
 ## en
 
@@ -8,7 +8,7 @@ Use this mode for a journal dedicated to actions that promise a durable outcome,
 
 1. Run the free local demo. The gateway replies, then a real local file is verified; a second distinct output triggers a duplicate-effect incident.
 2. Record your real sends with journal.begin(..., operation_id=...) and read exact destination evidence using your own authenticated endpoint. Select Business result verification in the web setup or add --business. For a receiver already returning validated effectId values, the existing receipt source works immediately.
-3. Optional hosted heartbeat: create a 24-hour no-card workspace, save its owner key, select a workflow and copy the initial pairing command. Paste the distinct sender key at the terminal prompt. Wait for the actual first heartbeat before closing pairing. Restart without --pair. Select Slack or Discord and send a test notification. US$9 first month during the introductory period for eligible new subscribers, then US$15/month.
+3. Optional hosted heartbeat: create a 24-hour no-card workspace, save its owner key, select a workflow and copy the initial pairing command. Paste the distinct sender key at the terminal prompt. Wait for the actual first heartbeat and the terminal confirmation that the sender key was saved locally before dismissing the pairing key. Restart without --pair. Select Slack or Discord and send a test notification. US$9 first month during the introductory period for eligible new subscribers, then US$15/month.
 
     python3 -m a2a_crucible watch --business-demo
     python3 -m a2a_crucible watch --journal sender.sqlite --business
@@ -23,7 +23,7 @@ Replace the example address and paths. Keep the reader token file mode 0600. The
 
 1. 免费运行本地业务示例。网关回执先恢复，真实文件校验通过后业务告警解除；重复执行生成两份不同结果时告警。
 2. 连接真实发送账本，启用“核验下游业务结果”或加 --business。现有返回经过验证的 effectId 的回执读取接口可直接使用。
-3. 托管试用可选。24 小时无需绑卡。保存工作区密钥，复制首次配对命令，终端提示时粘贴发送端密钥；等待实际首次心跳。此后重启省略 --pair。设置 Slack 或 Discord 并发送测试通知。符合首期优惠条件的用户首月 9 美元，之后每月 15 美元。
+3. 托管试用可选。24 小时无需绑卡。保存工作区密钥，复制首次配对命令，终端提示时粘贴发送端密钥；等待实际首次心跳，并确认终端已显示心跳已接收、密钥已保存在本机。此后重启省略 --pair。设置 Slack 或 Discord 并发送测试通知。符合首期优惠条件的用户首月 9 美元，之后每月 15 美元。
 
     python3 -m a2a_crucible watch --business-demo --lang zh-CN
     python3 -m a2a_crucible watch --journal sender.sqlite --business --lang zh-CN
@@ -38,7 +38,7 @@ Utiliza un diario dedicado a operaciones que requieren un resultado persistente 
 
 1. Ejecuta la demostración local gratuita: recibo confirmado, archivo verificado y alerta por dos resultados distintos.
 2. Registra tus envíos reales con operationId y activa --business. Los endpoints existentes que devuelven effectId verificados siguen funcionando.
-3. La prueba alojada opcional dura 24 horas sin tarjeta. Guarda la clave de acceso, copia el comando inicial y pega la clave de emisor cuando se solicite. Espera el latido real; reinicia sin --pair. Configura Slack o Discord. La oferta para nuevos suscriptores elegibles es US$9 el primer mes y después US$15 mensuales.
+3. La prueba alojada opcional dura 24 horas sin tarjeta. Guarda la clave de acceso, copia el comando inicial y pega la clave de emisor cuando se solicite. Espera el latido real y confirma que el terminal guardó la clave; reinicia sin --pair. Configura Slack o Discord. La oferta para nuevos suscriptores elegibles es US$9 el primer mes y después US$15 mensuales.
 
     python3 -m a2a_crucible watch --business-demo --lang es
     python3 -m a2a_crucible watch --journal sender.sqlite --business --lang es
@@ -52,7 +52,7 @@ Use um diário dedicado a operações que exigem resultado persistente, como arq
 
 1. Execute a demonstração local gratuita: recibo confirmado, arquivo verificado e aviso de dois efeitos distintos.
 2. Registre envios reais com operationId e ative --business. Endpoints existentes com effectId verificado continuam funcionando.
-3. A prévia hospedada opcional dura 24 horas sem cartão. Guarde a chave de acesso, copie o comando inicial e cole a chave do remetente no terminal. Aguarde o primeiro batimento; reinicie sem --pair. Configure Slack ou Discord. A oferta para novos assinantes elegíveis é US$9 no primeiro mês e depois US$15 mensais.
+3. A prévia hospedada opcional dura 24 horas sem cartão. Guarde a chave de acesso, copie o comando inicial e cole a chave do remetente no terminal. Aguarde o primeiro batimento e confirme que o terminal salvou a chave; reinicie sem --pair. Configure Slack ou Discord. A oferta para novos assinantes elegíveis é US$9 no primeiro mês e depois US$15 mensais.
 
     python3 -m a2a_crucible watch --business-demo --lang pt-BR
     python3 -m a2a_crucible watch --journal sender.sqlite --business --lang pt-BR
@@ -68,7 +68,7 @@ The original A2A journal stays unchanged. Older exact effectId receipts are trus
 
 ## Receiver-side live verification
 
-Use the v0.8.0 helpers from your own authenticated app. Persist the original physical binding at dispatch or when the provider returns its exact artifact identity. A lookup by guessed business number or filename alone is insufficient.
+Use the v0.8.1 helpers from your own authenticated app. Persist the original physical binding at dispatch or when the provider returns its exact artifact identity. A lookup by guessed business number or filename alone is insufficient.
 
     import sqlite3
     from a2a_crucible.receipt_endpoint import init_storage, remember, register_check, application

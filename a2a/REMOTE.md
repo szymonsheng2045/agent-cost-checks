@@ -1,10 +1,10 @@
-# Recover exact receipts from a remote read-only API (v0.8.0)
+# Recover exact receipts from a remote read-only API (v0.8.1)
 
 [Separate business-result verification and live provider checks](BUSINESS.md).
 
 ## en
 
-1. [Download the sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.8.0/a2a-crucible-sender.zip). Run the existing recovery demo, then record real sends using [HTTPX or your own integration](HTTPX.md).
+1. [Download the sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.8.1/a2a-crucible-sender.zip). Run the existing recovery demo, then record real sends using [HTTPX or your own integration](HTTPX.md).
 2. Configure an authenticated HTTPS endpoint you control. Return exact terminal evidence linked to the original attempt. The reference implementation below provides a small read-only WSGI application; your application owns the mapping and provider reads.
 3. Put its reader token in a private file (mode 0600). Replace the example URL and file path in the copied command. Use `--cloud` after pairing for hosted heartbeat and alerts. The hosted system receives only counts and health.
 

@@ -58,12 +58,16 @@ class Heartbeat:
             self.next = now + (30 if code>=500 or code==429 else 300)
             return code
         if self.pending:
-            tmp = self.path.with_name(self.path.name+'.'+os.urandom(6).hex)
-            with os.fdopen(os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),'w') as file:
-                file.write(self.token)
-                file.flush()
-                os.fsync(file.fileno())
-            tmp.replace(self.path)
+            tmp = self.path.with_name(self.path.name+'.'+os.urandom(6).hex())
+            fd=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+            try:
+                with os.fdopen(fd,'w') as file:
+                    file.write(self.token)
+                    file.flush()
+                    os.fsync(file.fileno())
+                tmp.replace(self.path)
+            finally:
+                tmp.unlink(missing_ok=True)
             self.pending = False
         self.prev, self.next, self.error = value, now+300, 0
         return 0
