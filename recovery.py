@@ -197,15 +197,18 @@ def exact_receipts(source, refs):
 
 class Recovery:
     """Bounded discovery across unresolved cases, preserving source rows and idempotency."""
-    def __init__(self, journal_path, source):
+    def __init__(self, journal_path, source=None, remote=None):
         self.journal = Path(journal_path).resolve()
-        self.source = Path(source).resolve()
-        require(self.source != self.journal and
-                self.source not in [Path(str(self.journal)+suffix)
-                                    for suffix in ('.watch.db', '.watch.lock', '.watch.key')],
-                'use a separate destination receipt database')
-        if self.source.exists() and self.journal.exists():
-            require(not os.path.samefile(self.source,self.journal),'separate receipt database required')
+        require((source is None) != (remote is None), 'choose one recovery source')
+        self.remote = remote
+        self.source = Path(source).resolve() if source is not None else None
+        if self.source is not None:
+            require(self.source != self.journal and
+                    self.source not in [Path(str(self.journal)+suffix)
+                                        for suffix in ('.watch.db', '.watch.lock', '.watch.key')],
+                    'use a separate destination receipt database')
+            if self.source.exists() and self.journal.exists():
+                require(not os.path.samefile(self.source,self.journal),'separate receipt database required')
         self.cursor = 0
         self.enrichment_cursor = 0
 
@@ -213,21 +216,22 @@ class Recovery:
         candidates = sorted({int(i['lines'][0].split(':')[1]) for i in report['issues']
                              if i['reason'] in ('missing_receipt','pending')})
         ordered = [n for n in candidates if n > self.cursor] + [n for n in candidates if n <= self.cursor]
-        selected = ordered[:64]
+        selected = ordered[:16 if self.remote is not None else 64]
         if selected:
             self.cursor = selected[-1]
         refs = []
-        if self.source.exists() and self.journal.exists():
+        if self.source is not None and self.source.exists() and self.journal.exists():
             require(not os.path.samefile(self.source,self.journal),'separate receipt database required')
         with closing(sqlite3.connect(self.journal.as_uri()+'?mode=ro', uri=True)) as db:
             # Also sample completed sends. Destination effect IDs often arrive
             # outside the normal transport receipt. Without this pass a retry
             # producing two writes could look like a single logical task.
             query = """SELECT seq FROM a2a_events WHERE seq>?
-                       AND json_extract(data,'$.kind')='send' ORDER BY seq LIMIT 32"""
-            next_sends = [n for n, in db.execute(query,(self.enrichment_cursor,))]
+                       AND json_extract(data,'$.kind')='send' ORDER BY seq LIMIT ?"""
+            limit = 8 if self.remote is not None else 32
+            next_sends = [n for n, in db.execute(query,(self.enrichment_cursor,limit))]
             if not next_sends and self.enrichment_cursor:
-                next_sends = [n for n, in db.execute(query,(0,))]
+                next_sends = [n for n, in db.execute(query,(0,limit))]
             if next_sends:
                 self.enrichment_cursor = next_sends[-1]
             selected = sorted(set(selected+next_sends))
@@ -243,7 +247,7 @@ class Recovery:
                     if key not in seen:
                         refs.append((dict(scope=scope, messageId=msg, attemptId=attempt), operation))
                         seen.add(key)
-        rows = exact_receipts(self.source, refs)
+        rows = self.remote.lookup(refs) if self.remote is not None else exact_receipts(self.source, refs)
         if not rows:
             return 0
         # A late normal receipt may arrive while the source is being queried.

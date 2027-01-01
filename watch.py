@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import sqlite3
+import ssl
 import sys
 import tempfile
 import time
@@ -18,6 +19,7 @@ from receipt_text import labels
 from reconcile import require
 from incremental import init, scan
 from recovery import Recovery, execute_once
+from remote_receipts import RemoteSource
 
 
 def emit(event):
@@ -74,13 +76,14 @@ def texts(lang):
 
 
 class Monitor:
-    def __init__(self, path, db, lang='en', grace=300, url='', post=deliver, output=emit, demo=False, receipts_db=None):
+    def __init__(self, path, db, lang='en', grace=300, url='', post=deliver, output=emit, demo=False, receipts_db=None, receipt_source=None):
         self.path, self.db, self.t = path, db, texts(lang)
         self.url, self.post, self.output = url, post, output
         self.grace, self.demo = grace, demo
         self.dest = digest(url.encode()) if url else ''
         self.cached = self.report = None
-        self.recovery = Recovery(path, receipts_db) if receipts_db is not None else None
+        self.recovery = (Recovery(path, receipts_db, receipt_source)
+                         if receipts_db is not None or receipt_source is not None else None)
         self.recovered = 0
         self.recovery_failed = False
 
@@ -257,7 +260,11 @@ def main(argv):
     source.add_argument('--journal', type=Path)
     source.add_argument('--demo', action='store_true')
     source.add_argument('--recovery-demo', action='store_true')
-    p.add_argument('--receipts-db', type=Path, help='Read exact terminal receipts from a local SQLite database or view')
+    evidence = p.add_mutually_exclusive_group()
+    evidence.add_argument('--receipts-db', type=Path, help='Read exact terminal receipts from a local SQLite database or view')
+    evidence.add_argument('--receipt-url', help='Read exact terminal receipts from an authorized HTTPS endpoint')
+    p.add_argument('--receipt-token-file', type=Path, help='Private mode-0600 bearer token file for --receipt-url')
+    p.add_argument('--receipt-ca-file', type=Path, help='Optional trusted private CA for --receipt-url')
     source.add_argument('--test-webhook', action='store_true', help='send a single synthetic test to A2A_ALERT_URL')
     p.add_argument('--cloud',action='store_true',help='Send incident counts and heartbeats to A2A Crucible')
     p.add_argument('--pair',action='store_true',help='Replace the local cloud pairing after verification')
@@ -271,7 +278,9 @@ def main(argv):
     if (args.pair and not args.cloud) or (args.cloud and (not args.journal or args.interval>120 or args.once)):
         print(t['setup'], file=sys.stderr)
         return 2
-    if args.receipts_db is not None and not args.journal:
+    if ((args.receipts_db is not None or args.receipt_url is not None) and not args.journal or
+            bool(args.receipt_url) != bool(args.receipt_token_file) or
+            args.receipt_ca_file is not None and not args.receipt_url):
         print(t['setup'], file=sys.stderr)
         return 2
     if args.recovery_demo and not(args.webhook or args.cloud):
@@ -292,7 +301,10 @@ def main(argv):
             return 0
         path = args.journal.resolve()
         with state(path) as db:
-            monitor = Monitor(path, db, args.lang, args.grace, url, receipts_db=args.receipts_db)
+            context = ssl.create_default_context(cafile=str(args.receipt_ca_file)) if args.receipt_ca_file else None
+            receipt_source = RemoteSource(args.receipt_url, args.receipt_token_file, context) if args.receipt_url else None
+            monitor = Monitor(path, db, args.lang, args.grace, url, receipts_db=args.receipts_db,
+                              receipt_source=receipt_source)
             if args.cloud:
                 from heartbeat import Heartbeat
                 beat = Heartbeat(path,db,t,args.pair)
