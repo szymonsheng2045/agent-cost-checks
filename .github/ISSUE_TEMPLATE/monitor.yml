@@ -1,0 +1,43 @@
+name: Receipt monitor field feedback
+description: Tell us about a blocker, a first use or a later job. No logs or personal data.
+title: "[Receipt monitor] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public · 公开 · Público. English, 中文, español and português welcome.
+        No logs, screenshots, URLs, credentials, IDs, clients or personal data. Update the original issue for later jobs.
+        请勿贴日志或身份信息。后续复用请更新原帖。Sin registros ni datos personales. Sem logs nem dados pessoais.
+  - type: dropdown
+    id: usage
+    attributes:
+      label: "Actual use · 实际使用 · Uso real"
+      options:
+        - "Blocked · 接入受阻 · Bloqueo · Bloqueio"
+        - "Demo only · 仅示例 · Solo ejemplo · Só exemplo"
+        - "First own job · 首次自有任务 · Primera tarea propia · Primeira tarefa própria"
+        - "Another job on a later day · 隔日新任务 · Otro día con tarea nueva · Outro dia com tarefa nova"
+        - "Ongoing service · 常驻运行 · Servicio continuo · Serviço contínuo"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "What changed or blocked you? · 省了哪一步或卡在哪？ · ¿Qué cambió o te frenó? · O que mudou ou travou?"
+      description: "Optional local counter · 可选 · Opcional — days_with_new_sends"
+    validations:
+      required: true
+  - type: dropdown
+    id: budget
+    attributes:
+      label: "Optional proposal · 意向调研 · Propuesta · Proposta — USD 9/month, 3 workflows"
+      description: "Remote heartbeat alerts and 30-day history. Research only. No purchase."
+      options:
+        - "Local is enough · 本地够用 · Basta local · Local basta"
+        - "Interested, no buying authority · 感兴趣无决策权 · Sin autoridad de compra · Sem poder de compra"
+        - "I control the budget and would pilot at USD 9/month · 可拍板愿试付 · Autorizaría un piloto · Autorizaria um piloto"
+        - "Other price or requirement · 其他条件 · Otra condición · Outra condição"
+  - type: textarea
+    id: need
+    attributes:
+      label: "Current workaround or must-have · 当前替代或付费条件 · Alternativa o requisito · Alternativa ou requisito"

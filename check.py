@@ -199,6 +199,9 @@ def check_receipts(args):
 
 
 def main():
+    if sys.argv[1:2] == ["watch"]:
+        from watch import main as watch_main
+        return watch_main(sys.argv[2:])
     if sys.argv[1:2] == ["reconcile"]:
         return check_receipts(sys.argv[2:])
     p = argparse.ArgumentParser(description=__doc__, epilog="For attempt coverage: check.py reconcile --demo or check.py reconcile FILE [FILE ...]")

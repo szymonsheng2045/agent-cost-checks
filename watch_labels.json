@@ -1,0 +1,38 @@
+{
+  "en": {
+    "open": "Alert",
+    "cleared": "Condition cleared",
+    "changed": "Condition ended, other findings remain",
+    "unavailable": "Full journal unreadable, changed or over limit",
+    "delivery": "Notifications queued. Check destination, original URL and connectivity",
+    "setup": "Check settings, HTTPS URL, permissions, POSIX lock or another watcher",
+    "test": "Test notification. No live data"
+  },
+  "zh-CN": {
+    "open": "告警",
+    "cleared": "该异常已解除",
+    "changed": "该异常已结束，仍有其他问题",
+    "unavailable": "账本无法完整读取、历史被改写或超限",
+    "delivery": "通知待发送，请检查目标、原始地址和网络",
+    "setup": "请检查参数、HTTPS 地址、权限、POSIX 文件锁或重复运行的进程",
+    "test": "测试通知，未使用实际数据"
+  },
+  "es": {
+    "open": "Alerta",
+    "cleared": "Incidencia cerrada",
+    "changed": "Incidencia cerrada, quedan otras pendientes",
+    "unavailable": "No se puede leer el registro completo, cambió el historial o se superó el límite",
+    "delivery": "Avisos en cola. Revisa el destino, la URL original y la conexión",
+    "setup": "Revisa los parámetros, la URL HTTPS, los permisos, el bloqueo POSIX y otros procesos",
+    "test": "Aviso de prueba sin datos reales"
+  },
+  "pt-BR": {
+    "open": "Alerta",
+    "cleared": "Ocorrência encerrada",
+    "changed": "Ocorrência encerrada, ainda há pendências",
+    "unavailable": "Não foi possível ler o registro completo. Verifique alterações e limites",
+    "delivery": "Avisos na fila. Verifique o destino, a URL original e a conexão",
+    "setup": "Confira os parâmetros, a URL HTTPS, as permissões, o bloqueio POSIX e outros processos",
+    "test": "Notificação de teste sem dados reais"
+  }
+}

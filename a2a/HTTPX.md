@@ -1,8 +1,12 @@
 # A2A Crucible · HTTPX
 
+[Receipt monitoring](WATCH.md#en) · [持续对账与告警](WATCH.md#zh-cn) · [Alertas de conciliación](WATCH.md#es) · [Alertas de conciliação](WATCH.md#pt-br)
+
+Try a delayed reply offline with `python3 check.py watch --demo` from source or `python3 -m a2a_crucible watch --demo` after extracting the sender ZIP. For ongoing checks keep `python3 -m a2a_crucible watch --journal sender.sqlite` running next to the recorder. Linux/macOS, Python 3.9+. Local output by default. [Share an optional field result](https://github.com/szymonsheng2045/agent-cost-checks/issues/new?template=monitor.yml) without uploading data.
+
 [English](#en) · [简体中文](#zh-cn) · [Español](#es) · [Português (Brasil)](#pt-br)
 
-[ZIP · v0.3.0](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.3.0/a2a-crucible-sender.zip) · [ADK](https://github.com/szymonsheng2045/agent-cost-checks/blob/v0.3.0/examples/adk/automatic.py) · [HTTPX event hooks](https://www.python-httpx.org/advanced/event-hooks/)
+[ZIP · v0.4.0](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.4.0/a2a-crucible-sender.zip) · [ADK](https://github.com/szymonsheng2045/agent-cost-checks/blob/v0.4.0/examples/adk/automatic.py) · [HTTPX event hooks](https://www.python-httpx.org/advanced/event-hooks/)
 
 ## en
 
@@ -74,4 +78,4 @@ python3 -m a2a_crucible reconcile --journal sender.sqlite --lang pt-BR
 - Keep the existing client settings, credentials and timeouts. If using other hooks, run the audit request hook last and the response hook first. Use a fresh request per send. Disable redirects. Use a separate client for streaming, other methods or other destinations. No global patching. Internal transport retries are invisible. The pre-send row records an attempt, not proof of delivery.
 - The recorder sees buffered JSON in memory and stores only IDs, state and correlation metadata. It never forwards the caller key or adds headers. Use opaque IDs. The CLI reads the complete database. The async method await audit.report() reads only the configured scope. Both require a complete snapshot within 8 MiB and 50,000 rows. Keep complete attempt groups when rotating. SQLite JSON functions are required for scoped reports and GetTask association.
 - Existing GetTask reads can add observations only for a known task ID with a unique linked attempt in this scope. A timeout, missing response, invalid RPC ID or unrecognized response leaves the send unresolved. Check destination evidence independently. Never add a fabricated receipt. No automatic effectId capture.
-- From the source checkout, use python3 check.py instead of python3 -m a2a_crucible. Build the ZIP with python3 make_bundle.py in a clean checkout. See the versioned [ADK experiment](https://github.com/szymonsheng2045/agent-cost-checks/tree/v0.3.0/examples/adk) for the mock and optional dependencies.
+- From the source checkout, use python3 check.py instead of python3 -m a2a_crucible. Build the ZIP with python3 make_bundle.py in a clean checkout. See the versioned [ADK experiment](https://github.com/szymonsheng2045/agent-cost-checks/tree/v0.4.0/examples/adk) for the mock and optional dependencies.

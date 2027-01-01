@@ -1,0 +1,236 @@
+"""Continuous, local A2A receipt checks. HTTPS only with --webhook or --test-webhook."""
+import argparse
+import hashlib
+import http.client
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import time
+from contextlib import closing, contextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+import journal
+from receipt_text import labels
+from reconcile import reconcile, require
+
+
+def emit(event):
+    print(json.dumps(event, ensure_ascii=False), flush=True)
+
+
+def target(url):
+    require(url and url.isascii() and not any(ord(c) <= 32 or ord(c) == 127 for c in url)
+            and '\\' not in url and '#' not in url, 'invalid URL')
+    u = urlsplit(url)
+    require(u.scheme == 'https' and u.hostname and not u.username and '@' not in u.netloc
+            and u.port != 0, 'use HTTPS')
+    return u
+
+
+def deliver(url, event):
+    u = target(url)
+    with closing(http.client.HTTPSConnection(u.hostname, u.port, timeout=6)) as client:
+        path = (u.path or '/') + ('?' + u.query if u.query else '')
+        client.request('POST', path, json.dumps(event).encode(),
+                       {'Content-Type': 'application/json', 'Idempotency-Key': event['event_id']})
+        return 200 <= client.getresponse().status < 300
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+@contextmanager
+def state(path):
+    # Single writer for the full process lifetime, including network I/O.
+    import fcntl
+    with os.fdopen(os.open(str(path)+'.watch.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+b') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        name = str(path)+'.watch.db'
+        os.close(os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600))
+        with closing(sqlite3.connect(name)) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS activity(day INTEGER PRIMARY KEY, latest INTEGER);
+                CREATE TABLE IF NOT EXISTS checkpoint(size INTEGER, prefix TEXT);
+                CREATE TABLE IF NOT EXISTS active(k TEXT PRIMARY KEY, reason TEXT, since INTEGER, notified INTEGER);
+                CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, body TEXT, dest TEXT,
+                                                  due INTEGER DEFAULT 0, failures INTEGER DEFAULT 0);
+            """)
+            yield db
+
+
+def texts(lang):
+    t = labels(lang)
+    t.update(json.loads(Path(__file__).with_name('watch_labels.json').read_text(encoding='utf8'))[lang])
+    return t
+
+
+class Monitor:
+    def __init__(self, path, db, lang='en', grace=300, url='', post=deliver, output=emit, demo=False):
+        self.path, self.db, self.t = path, db, texts(lang)
+        self.url, self.post, self.output = url, post, output
+        self.grace, self.demo = grace, demo
+        self.dest = digest(url.encode()) if url else ''
+        self.cached = self.report = None
+
+    def read(self):
+        buf = journal.export(self.path)
+        previous = self.db.execute('SELECT * FROM checkpoint').fetchone()
+        if previous:
+            size, prefix = previous
+            require(len(buf) >= size and digest(buf[:size]) == prefix, 'journal changed')
+        if buf != self.cached:
+            report = reconcile([buf])
+            self.cached, self.report = buf, report
+        self.db.execute('DELETE FROM checkpoint')
+        self.db.execute('INSERT INTO checkpoint VALUES (?,?)', (len(buf), digest(buf)))
+        return self.report
+
+    def enqueue(self, now, change, reason, rows):
+        text = f"A2A · {self.t[change]} · {self.t[reason]} × {len(rows)}"
+        if self.demo:
+            text = self.t['example'] + ' · ' + text
+        event = dict(schema='a2a-watch-v1', event_id=uuid4().hex, observed_at=now,
+                     change=change, reason=reason, count=len(rows), sample_rows=rows[:5],
+                     demo=self.demo, retry_authorized=False, text=text)
+        self.db.execute('INSERT INTO outbox(body,dest) VALUES (?,?)', (json.dumps(event), self.dest))
+
+    def inspect(self, now):
+        db = self.db
+        old = {k: (reason, since, sent) for k, reason, since, sent in db.execute('SELECT * FROM active')}
+        current, changes = {}, {}
+        try:
+            report = self.read()
+        except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
+            # Never close an incident on an incomplete scan.
+            report = None
+            current['health'] = 'unavailable'
+        if report:
+            previous = db.execute('SELECT max(latest) FROM activity').fetchone()[0]
+            # Baseline can contain historical sends. Only later increases count.
+            if previous is None:
+                db.execute('INSERT INTO activity VALUES (-1,?)', (report['attempts'],))
+            elif report['attempts'] > previous:
+                db.execute('INSERT OR REPLACE INTO activity VALUES (?,?)', (now // 86400, report['attempts']))
+            for issue in report['issues']:
+                reason = issue['reason']
+                row = issue['lines'][0].split(':')[1]
+                # A WORKING update must not reset the missing-receipt clock.
+                group = 'waiting' if reason in ('missing_receipt', 'pending') else reason
+                current[group + ':' + row] = reason
+        for key, reason in current.items():
+            before, since, sent = old.get(key, (reason, now, 0))
+            fire = not sent and (not key.startswith('waiting:') or now - since >= self.grace)
+            if fire:
+                changes.setdefault(('open', reason), []).append(int(key.split(':')[-1]) if ':' in key else 0)
+            if key not in old or fire or reason != before:
+                db.execute('INSERT OR REPLACE INTO active VALUES (?,?,?,?)',
+                           (key, reason if not sent else before, since, int(sent or fire)))
+        if report:
+            for key in old.keys() - current.keys():
+                reason, _, sent = old[key]
+                db.execute('DELETE FROM active WHERE k=?', (key,))
+                if sent:
+                    change = 'cleared' if not current else 'changed'
+                    changes.setdefault((change, reason), []).append(int(key.split(':')[-1]) if ':' in key else 0)
+        for (change, reason), rows in changes.items():
+            self.enqueue(now, change, reason, sorted(rows))
+        return report
+
+    def flush(self, now):
+        for _ in range(32):
+            job = self.db.execute('SELECT * FROM outbox ORDER BY id LIMIT 1').fetchone()
+            if not job:
+                return
+            seq, body, dest, due, tries = job
+            if now < due or (dest and self.dest != dest):
+                return
+            event = json.loads(body)
+            if dest:
+                try:
+                    ok = self.post(self.url, event)
+                except (OSError, ValueError, http.client.HTTPException):
+                    ok = False
+                if not ok:
+                    if not tries:
+                        self.output(dict(event, delivery='queued'))
+                    with self.db:
+                        self.db.execute('UPDATE outbox SET failures=failures+1,due=? WHERE id=?',
+                                        (now + min(900, 15 * 2**min(tries, 6)), seq))
+                    return
+            self.output(event)
+            with self.db:
+                self.db.execute('DELETE FROM outbox WHERE id=?', (seq,))
+
+    def tick(self, now):
+        with self.db:
+            report = self.inspect(now)
+        self.flush(now)
+        queued = self.db.execute('SELECT count(*) FROM outbox').fetchone()[0]
+        active, alerted = self.db.execute('SELECT count(*),coalesce(sum(notified),0) FROM active').fetchone()
+        status = 'delivery' if queued else 'unavailable' if not report else 'review' if active else 'ok'
+        days = self.db.execute('SELECT count(*) FROM activity WHERE day>=0').fetchone()[0]
+        summary = dict(days_with_new_sends=days, status=status, text=self.t[status], active=active, alerted=alerted, queued=queued,
+                       attempts=report['attempts'] if report else None, observed_at=now,
+                       retry_authorized=False, demo=self.demo)
+        return (2 if queued or not report else int(bool(active))), summary
+
+
+def example(lang):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder)/'sender.sqlite'
+        attempt = journal.begin(path, 'test', 'first')
+        with state(path) as db:
+            monitor = Monitor(path, db, lang, grace=60, demo=True)
+            for now in (0, 60, 90):
+                emit(monitor.tick(now)[1])
+            journal.observe(path, attempt, {'message': {'messageId': 'reply'}})
+            emit(monitor.tick(120)[1])
+    return 0
+
+
+def main(argv):
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument('--journal', type=Path)
+    source.add_argument('--demo', action='store_true')
+    source.add_argument('--test-webhook', action='store_true', help='send a single synthetic test to A2A_ALERT_URL')
+    p.add_argument('--once', action='store_true')
+    p.add_argument('--interval', type=int, default=30, help='poll every 5–3600 seconds')
+    p.add_argument('--grace', type=int, default=300, help='seconds since first observation, 0–604800')
+    p.add_argument('--lang', choices=('en', 'zh-CN', 'es', 'pt-BR'), default='en')
+    p.add_argument('--webhook', action='store_true', help='use A2A_ALERT_URL for HTTPS JSON delivery')
+    args = p.parse_args(argv)
+    t = texts(args.lang)
+    if args.demo and not args.webhook:
+        return example(args.lang)
+    try:
+        require(not args.demo and 5 <= args.interval <= 3600 and 0 <= args.grace <= 604800, 'options')
+        url = os.getenv('A2A_ALERT_URL', '') if args.webhook or args.test_webhook else ''
+        if args.webhook or args.test_webhook:
+            target(url)
+        if args.test_webhook:
+            event = dict(schema='a2a-watch-v1', event_id=uuid4().hex, observed_at=int(time.time()),
+                         change='test', reason='test', count=0, sample_rows=[], demo=True,
+                         retry_authorized=False, text='A2A · ' + t['test'])
+            require(deliver(url, event), 'rejected')
+            emit(event)
+            return 0
+        path = args.journal.resolve()
+        with state(path) as db:
+            monitor = Monitor(path, db, args.lang, args.grace, url)
+            while True:
+                code, summary = monitor.tick(int(time.time()))
+                emit(summary)
+                if args.once:
+                    return code
+                time.sleep(args.interval)
+    except KeyboardInterrupt:
+        return 0
+    except (OSError, sqlite3.Error, ValueError, ImportError, http.client.HTTPException):
+        print(t['setup'], file=sys.stderr)
+        return 2
