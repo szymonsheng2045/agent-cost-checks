@@ -1,0 +1,5 @@
+kind,scope,messageId,attemptId,taskId,state
+send,shop/a,m1,first,,
+receipt,shop/a,m1,first,t1,COMPLETED
+send,shop/b,m1,first,,
+receipt,shop/b,m1,first,t3,COMPLETED

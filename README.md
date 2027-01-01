@@ -16,6 +16,11 @@ The original event and Portkey reports include aggregate counts and up to 20 exa
 
 A second send can complete while the first has no receipt. Start with the [browser checker](https://a2a-crucible.xyz/a2a-agent-compatibility-checker/#receipts) or run `python3 check.py reconcile sends.csv receipts.jsonl`. [Record sends automatically](a2a/RECONCILE.md) with the optional SQLite journal. Reconciliation includes every finding and file/line position. The earlier `a2a` command checks visible events only. It cannot tell whether every send has a receipt.
 
+## Try a failure case
+
+- [Five independent CSV snapshots](examples/receipts/) cover a lost reply, three reads, a manual retry, a late receipt and separate senders.
+- [Google ADK experiment](examples/adk/) compares wire IDs, one session key and a caller-owned request ID across three explicit runs. No model required.
+
 ## Reproduce the tests
 
     python3 -m unittest discover -s tests -v

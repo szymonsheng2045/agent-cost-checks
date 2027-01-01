@@ -1,0 +1,104 @@
+{
+  "01-before-commit.csv": {
+    "exit_code": 1,
+    "report": {
+      "schema": "a2a-receipts-v1",
+      "result": "review",
+      "attempts": 1,
+      "matched": 0,
+      "unresolved": 1,
+      "observations": 0,
+      "unlinked": 0,
+      "distinct_results": 0,
+      "repeated_observations": 0,
+      "retry_authorized": false,
+      "issues": [
+        {
+          "reason": "missing_receipt",
+          "lines": [
+            "1:2"
+          ]
+        }
+      ]
+    }
+  },
+  "02-after-three-reads.csv": {
+    "exit_code": 0,
+    "report": {
+      "schema": "a2a-receipts-v1",
+      "result": "ok",
+      "attempts": 1,
+      "matched": 1,
+      "unresolved": 0,
+      "observations": 3,
+      "unlinked": 0,
+      "distinct_results": 1,
+      "repeated_observations": 2,
+      "retry_authorized": false,
+      "issues": []
+    }
+  },
+  "03-successful-retry.csv": {
+    "exit_code": 1,
+    "report": {
+      "schema": "a2a-receipts-v1",
+      "result": "review",
+      "attempts": 2,
+      "matched": 1,
+      "unresolved": 1,
+      "observations": 1,
+      "unlinked": 0,
+      "distinct_results": 1,
+      "repeated_observations": 0,
+      "retry_authorized": false,
+      "issues": [
+        {
+          "reason": "missing_receipt",
+          "lines": [
+            "1:2"
+          ]
+        }
+      ]
+    }
+  },
+  "04-late-receipt.csv": {
+    "exit_code": 1,
+    "report": {
+      "schema": "a2a-receipts-v1",
+      "result": "review",
+      "attempts": 2,
+      "matched": 2,
+      "unresolved": 0,
+      "observations": 2,
+      "unlinked": 0,
+      "distinct_results": 2,
+      "repeated_observations": 0,
+      "retry_authorized": false,
+      "issues": [
+        {
+          "reason": "multiple_results",
+          "lines": [
+            "1:4",
+            "1:5"
+          ]
+        }
+      ]
+    }
+  },
+  "05-separate-senders.csv": {
+    "exit_code": 0,
+    "report": {
+      "schema": "a2a-receipts-v1",
+      "result": "ok",
+      "attempts": 2,
+      "matched": 2,
+      "unresolved": 0,
+      "observations": 2,
+      "unlinked": 0,
+      "distinct_results": 2,
+      "repeated_observations": 0,
+      "retry_authorized": false,
+      "issues": []
+    }
+  }
+}
