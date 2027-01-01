@@ -50,3 +50,14 @@ Maintained by the A2A Crucible author. AI assistance was used for code, tests an
 - [APScheduler](../apscheduler/): compare three intended deadlines against coalesced execution and measure a heartbeat gap.
 - [Recover a lost first observation](recover.py): a local child exits after a saved application receipt. Exact attempt identity permits read-back and closes an active watcher incident. A before-dispatch or legacy row remains unresolved.
 - [Use your own data and keep monitoring](monitor-input.md): input mapping and optional independently hosted heartbeat setup.
+
+### Adapter for a concrete gateway receipt shape
+
+[hexagon_view.sql](hexagon_view.sql) adapts the public Hexagon synthetic fixture at commit 201016c7 (its saved receipts include the original physical attempt). Apply the view only to an isolated copy of that fixture's authoritative application receipt DB. It intentionally omits older rows missing an attempt and leaves effectId unknown. The receipt ID itself is insufficient evidence of a business write. Run `python3 examples/incidents/hexagon_adapter_test.py` from the root to test the adapter against synthetic rows, then use the v0.6.0 watch command:
+
+```sh
+sqlite3 application-copy.sqlite < examples/incidents/hexagon_view.sql
+python3 check.py watch --journal journal-copy.sqlite --receipts-db application-copy.sqlite
+```
+
+The two paths must refer to compatible copies of the same run. Adapt operation_id to a trusted stable operation key if your recorder begins using one. Do not point the fixture SQL at a production database without verifying the local grant and receipt contract. See [the four-language release guide](../../a2a/RECOVERY.md).
