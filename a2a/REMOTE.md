@@ -1,8 +1,8 @@
-# Recover exact receipts from a remote read-only API (v0.7.0)
+# Recover exact receipts from a remote read-only API (v0.7.1)
 
 ## en
 
-1. [Download the sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.7.0/a2a-crucible-sender.zip). Run the existing recovery demo, then record real sends using [HTTPX or your own integration](HTTPX.md).
+1. [Download the sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.7.1/a2a-crucible-sender.zip). Run the existing recovery demo, then record real sends using [HTTPX or your own integration](HTTPX.md).
 2. Configure an authenticated HTTPS endpoint you control. Return exact terminal evidence linked to the original attempt. The reference implementation below provides a small read-only WSGI application; your application owns the mapping and provider reads.
 3. Put its reader token in a private file (mode 0600). Replace the example URL and file path in the copied command. Use `--cloud` after pairing for hosted heartbeat and alerts. The hosted system receives only counts and health.
 
@@ -78,7 +78,11 @@ For each known receipt return the fields built by wire_receipt. These hold the l
     # Serve via your HTTPS WSGI server at /receipts. Restrict the credential scope.
     app = application("receipts.sqlite", {"authenticated-tenant"}, reader_token)
 
-Initialize the receipt table at deployment before starting the watcher with init_storage. The sample stores known evidence immutably and reads the database with query_only and mode=ro. Integrate the provider read into your application so that new exact terminal results get saved without requiring manual intervention. Do not manufacture a binding from a merchant order reference, email address, amount or similar-looking task ID.
+Initialize the receipt table at deployment before starting the watcher with init_storage. The sample preserves the original app result, permits only a one-way exact effect-ID enrichment, and reads the database with query_only and mode=ro. Integrate the provider read into your application so that new exact terminal results get saved without requiring manual intervention. Do not manufacture a binding from a merchant order reference, email address, amount or similar-looking task ID.
+
+## App receipt vs business effect
+
+A gateway can prove it saved a task while the external business effect remains unknown. Return the exact app event using wire_receipt(..., effect=None). The watcher recovers the app receipt; this alone gives no business effect evidence. Later, after you verify the provider artifact for that same physical attempt, call provider_evidence.attach_effect(app_receipt, provider_receipt) and remember the enriched result. The original app task ID is preserved. A conflicting nonempty effect ID or changed app result is rejected. The report's with_effect_ids count measures groups with observed effect evidence; a recovered task or zero duplicate flags does not prove all business effects are known. Always hold unverified retries.
 
 ## Payment and email providers
 

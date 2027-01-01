@@ -25,7 +25,16 @@ def remember(db, receipt):
                (clean['key'], clean['scope'], raw))
     old, = db.execute('SELECT receipt FROM a2a_remote_receipts_v1 WHERE key=?',
                       (clean['key'],)).fetchone()
-    require(old == raw, 'conflicting provider evidence')
+    if old == raw:
+        return
+    previous = json.loads(old, object_pairs_hook=unique)
+    # A gateway may know the exact original task before it can prove
+    # the associated business effect. Accept only monotonic enrichment.
+    require(previous['effectId'] is None and clean['effectId'] is not None and
+            dict(previous, effectId=clean['effectId']) == clean,
+            'conflicting provider evidence')
+    db.execute('UPDATE a2a_remote_receipts_v1 SET receipt=? WHERE key=? AND receipt=?',
+               (raw, clean['key'], old))
 
 
 def response(db_path, scopes, keys):

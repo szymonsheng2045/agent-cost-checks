@@ -5,6 +5,7 @@ import json
 
 from reconcile import identifier, require
 from remote_receipts import wire_receipt
+from recovery import binding
 
 
 def operation_key(scope, operation):
@@ -76,3 +77,15 @@ def resend(ref, operation, expected, email):
             email.get('last_event') != 'delivered'):
         return None
     return completed(ref, operation, 'resend', expected['id'])
+
+
+def attach_effect(app_receipt, provider_receipt):
+    """Attach verified effect identity while preserving the app's original A2A result."""
+    require(app_receipt['key'] == provider_receipt['key'] and
+            binding(app_receipt) == binding(provider_receipt) and
+            app_receipt['operationId'] == provider_receipt['operationId'] and
+            identifier(provider_receipt['effectId']) and
+            app_receipt['effectId'] in (None, provider_receipt['effectId']),
+            'provider and app evidence must bind the same attempt')
+    return wire_receipt(app_receipt, app_receipt['operationId'], app_receipt['event'],
+                        provider_receipt['effectId'])

@@ -136,6 +136,28 @@ class HTTPSFixture(unittest.TestCase):
             self.assertEqual(self.count,2)
         self.assertTrue(all(method=='GET' for _,method in self.requests))
 
+    def test_late_business_evidence_enriches_app_receipt(self):
+        ref=self.send('gateway')
+        app=remote.wire_receipt(ref,'op',{'task':{'id':'gateway-task','status':{'state':'COMPLETED'}}})
+        with sqlite3.connect(self.db) as db:
+            receipt_endpoint.remember(db,app)
+        with watch.state(self.sender) as db:
+            monitor=watch.Monitor(self.sender,db,grace=0,receipt_source=self.source,output=lambda _:None)
+            self.assertEqual(monitor.tick(1)[1]['recovered'],1)
+            self.assertEqual(self.report()['operations']['with_effect_ids'],0)
+            proof=provider.completed(ref,'op','resend','email_1')
+            enriched=provider.attach_effect(app,proof)
+            with sqlite3.connect(self.db) as peer:
+                receipt_endpoint.remember(peer,enriched)
+                with self.assertRaises(ValueError):
+                    receipt_endpoint.remember(peer,dict(enriched,effectId='conflict'))
+            self.assertEqual(monitor.tick(31)[1]['recovered'],1)
+            self.assertEqual(self.report()['operations']['with_effect_ids'],1)
+            self.assertEqual(self.report()['operations']['with_multiple_results'],0)
+            self.assertEqual(monitor.tick(61)[1]['recovered'],0)
+        with self.assertRaises(ValueError):
+            provider.attach_effect(app,provider.completed(dict(ref,attemptId='other'),'op','resend','email_2'))
+
     def test_cli_recovery_with_trusted_certificate(self):
         ref=self.send('cli')
         self.write_api(ref)
