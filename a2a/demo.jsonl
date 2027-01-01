@@ -1,0 +1,3 @@
+{"scope":"demo","messageId":"same-send","event":{"task":{"id":"t1","contextId":"c1","status":{"state":"TASK_STATE_COMPLETED"}}}}
+{"scope":"demo","messageId":"same-send","event":{"statusUpdate":{"taskId":"t1","contextId":"c1","status":{"state":"TASK_STATE_COMPLETED"}}}}
+{"scope":"demo","messageId":"same-send","event":{"task":{"id":"t2","contextId":"c1","status":{"state":"TASK_STATE_COMPLETED"}}}}

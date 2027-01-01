@@ -1,0 +1,25 @@
+# Agent cost checks
+
+Two small offline checks to run before calculating cost per task. Both work with Python 3.9+ and the standard library. No account, key or upload. [Download ZIP](https://github.com/szymonsheng2045/agent-cost-checks/archive/refs/heads/main.zip), unzip and open a terminal in the directory.
+
+| Question | Run | What the sample reveals |
+| --- | --- | --- |
+| [Did a repeated A2A completion mean another task?](a2a/) | `python3 check.py a2a --demo` | Three observations cover two task IDs linked to one original message. |
+| [Can I sum this Portkey export?](portkey/) | `python3 check.py portkey --demo` | One duplicate ID, one missing price and USD 0.0075 in known costs. |
+
+The sample commands intentionally return **1**. Exit 0 means the selected checks found no review flags. Exit 1 means review the JSON output. Exit 2 means invalid input and no subtotal. To use real data replace `--demo` with a local JSONL path or `-` for standard input. On Windows use `py -3` in place of `python3`.
+
+Reports include aggregate counts and up to 20 example line references per finding. They omit identifiers, prompts and responses. Use a metadata-only export and keep it private. Limit each input to 100,000 lines and 4 MB per line. Run on a complete scope to catch overlap across files. No events or telemetry are sent.
+
+## Reproduce the tests
+
+    python3 -m unittest discover -s tests -v
+
+Optional SDK checks use an isolated Python 3.11 environment with `a2a-sdk==1.4.1` and `portkey-ai==2.3.4`. Installing packages requires internet. Running the checks is local.
+
+    python3 tests/local_agent.py
+    python3 tests/sdk_replay.py
+
+The first runs an in-memory counter through the A2A SDK. The second serializes A2A envelopes and exercises a mocked Portkey download. No paid model was called. The examples are synthetic. Neither check proves that work was accepted or money was charged.
+
+Maintained by [szymonsheng2045](https://github.com/szymonsheng2045) at A2A Crucible. Developed with AI assistance. Independent of the A2A Project and Portkey. [MIT](LICENSE).

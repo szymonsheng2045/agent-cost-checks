@@ -1,0 +1,5 @@
+{"id":"req-a","trace_id":"job-1","cost":0.25,"cost_currency":"USD"}
+{"id":"req-b","trace_id":"job-1","cost":0.5,"cost_currency":"USD"}
+{"id":"req-a","trace_id":"job-1","cost":0.25,"cost_currency":"USD"}
+{"id":"req-c","trace_id":"job-2","cost":null,"cost_currency":"USD"}
+{"id":"req-d","trace_id":"job-3","cost":0,"cost_currency":"USD"}
