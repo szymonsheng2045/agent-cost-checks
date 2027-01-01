@@ -39,6 +39,8 @@ receipt,store/a,m1,try2,t2,COMPLETED
 
 ## Record automatically
 
+For a dedicated HTTPX AsyncClient using buffered A2A 1.0 JSON-RPC, [attach sender hooks](HTTPX.md) and read the database directly with `python3 check.py reconcile --journal sender.sqlite`.
+
 For a blocking Python call, put one wrapper around each actual dispatch. Use an existing private directory and an absolute SQLite path. No data leaves this recorder. Your own dispatch function still makes its normal request.
 
 ```python

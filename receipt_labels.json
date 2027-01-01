@@ -1,0 +1,206 @@
+{
+  "title": {
+    "en": "A2A receipt audit",
+    "zh-CN": "A2A 发送与回执对账",
+    "es": "Conciliación de envíos A2A",
+    "pt-BR": "Conciliação de envios A2A"
+  },
+  "ok": {
+    "en": "All supplied attempts matched",
+    "zh-CN": "已匹配全部已提供的发送记录",
+    "es": "Todos los intentos tienen respuesta",
+    "pt-BR": "Todas as tentativas têm resposta"
+  },
+  "review": {
+    "en": "Review required",
+    "zh-CN": "需要核查",
+    "es": "Revisión necesaria",
+    "pt-BR": "Revisão necessária"
+  },
+  "attempts": {
+    "en": "Attempt IDs",
+    "zh-CN": "发送次数",
+    "es": "Intentos",
+    "pt-BR": "Tentativas"
+  },
+  "matched": {
+    "en": "Final matches",
+    "zh-CN": "已匹配最终回执",
+    "es": "Respuestas finales",
+    "pt-BR": "Respostas finais"
+  },
+  "unresolved": {
+    "en": "Unresolved",
+    "zh-CN": "待核实",
+    "es": "Pendientes",
+    "pt-BR": "Pendentes"
+  },
+  "repeated_observations": {
+    "en": "Repeat events",
+    "zh-CN": "重复观测",
+    "es": "Eventos repetidos",
+    "pt-BR": "Eventos repetidos"
+  },
+  "requests": {
+    "en": "Business requests",
+    "zh-CN": "业务请求",
+    "es": "Solicitudes de negocio",
+    "pt-BR": "Solicitações de negócio"
+  },
+  "mapped_sends": {
+    "en": "Linked sends",
+    "zh-CN": "已关联发送",
+    "es": "Envíos vinculados",
+    "pt-BR": "Envios vinculados"
+  },
+  "unmapped_sends": {
+    "en": "Unlinked sends",
+    "zh-CN": "未关联发送",
+    "es": "Envíos sin vincular",
+    "pt-BR": "Envios sem vínculo"
+  },
+  "with_multiple_results": {
+    "en": "Requests with multiple results",
+    "zh-CN": "有多个结果的请求",
+    "es": "Solicitudes con varios resultados",
+    "pt-BR": "Solicitações com vários resultados"
+  },
+  "with_multiple_effects": {
+    "en": "Requests with multiple postings",
+    "zh-CN": "有多条下游记录的请求",
+    "es": "Solicitudes con varios registros de destino",
+    "pt-BR": "Solicitações com vários registros no destino"
+  },
+  "with_effect_ids": {
+    "en": "Requests with posting IDs",
+    "zh-CN": "有下游记录编号的请求",
+    "es": "Solicitudes con ID de registro",
+    "pt-BR": "Solicitações com ID de registro"
+  },
+  "attemptOnly": {
+    "en": "Attempt check only. Add operationId on each send to compare across message IDs.",
+    "zh-CN": "仅核对了发送与回执。每条发送记录加上 operationId，就能跨消息核对同一笔业务。",
+    "es": "Solo se comprobaron intentos. Añade operationId a cada envío para agrupar mensajes distintos.",
+    "pt-BR": "Só as tentativas foram verificadas. Inclua operationId em cada envio para agrupar mensagens diferentes."
+  },
+  "findings": {
+    "en": "Findings · file:line",
+    "zh-CN": "核查项 · 文件序号:行号",
+    "es": "Hallazgos · archivo:línea",
+    "pt-BR": "Ocorrências · arquivo:linha"
+  },
+  "limit": {
+    "en": "Only supplied records were checked. Missing evidence cannot rule out duplicate work. Never authorize a retry or reversal from this report.",
+    "zh-CN": "仅核对已提供的记录。缺失的凭据可能掩盖重复执行。不要据此自动重发或冲正。",
+    "es": "Solo se revisaron los registros aportados. La falta de datos puede ocultar duplicados. Este informe no autoriza reintentos ni reversiones.",
+    "pt-BR": "Apenas os registros fornecidos foram verificados. Dados ausentes podem ocultar duplicidades. Este relatório não autoriza reenvios nem estornos."
+  },
+  "example": {
+    "en": "Example",
+    "zh-CN": "示例",
+    "es": "Ejemplo",
+    "pt-BR": "Exemplo"
+  },
+  "missing_operation": {
+    "en": "Add the original operationId to this send.",
+    "zh-CN": "这条发送缺少原始业务键 operationId。",
+    "es": "Añade el operationId original a este envío.",
+    "pt-BR": "Inclua o operationId original neste envio."
+  },
+  "operation_conflict": {
+    "en": "Caller keys disagree. Check the sender mapping.",
+    "zh-CN": "业务键冲突，请检查发送方的关联记录。",
+    "es": "Las claves no coinciden. Revisa el vínculo en el emisor.",
+    "pt-BR": "As chaves divergem. Confira o vínculo no remetente."
+  },
+  "operation_multiple_results": {
+    "en": "One business request has different results. Check the destination.",
+    "zh-CN": "同一笔业务有多个结果，请核对下游是否重复执行。",
+    "es": "Una solicitud tiene varios resultados. Comprueba el destino.",
+    "pt-BR": "Uma solicitação teve vários resultados. Confira o destino."
+  },
+  "operation_multiple_effects": {
+    "en": "One request has multiple destination records. Check for duplicate or partial postings.",
+    "zh-CN": "同一笔请求对应多条下游记录，请区分重复入账和分批入账。",
+    "es": "Una solicitud tiene varios registros. Comprueba si son duplicados o abonos parciales.",
+    "pt-BR": "Há vários registros para uma solicitação. Verifique se são lançamentos duplicados ou parciais."
+  },
+  "effect_reused": {
+    "en": "Different requests share one posting. Verify the link.",
+    "zh-CN": "多个业务请求共用同一条下游记录，请核对关联。",
+    "es": "Varias solicitudes comparten un registro. Revisa el vínculo.",
+    "pt-BR": "Várias solicitações compartilham um registro. Confira o vínculo."
+  },
+  "missing_receipt": {
+    "en": "No receipt for this attempt. Check the destination before resending.",
+    "zh-CN": "本次发送缺少回执。重发前请先向接收端核实。",
+    "es": "Falta una respuesta. Consulta el destino antes de reenviar.",
+    "pt-BR": "Falta uma resposta. Consulte o destino antes de reenviar."
+  },
+  "missing_send": {
+    "en": "Include the missing send log for this period.",
+    "zh-CN": "找不到对应的发送记录，请补齐同一时段的发送日志。",
+    "es": "Falta el envío. Añade el registro del mismo periodo.",
+    "pt-BR": "Falta o envio. Inclua o registro do mesmo período."
+  },
+  "missing_attempt_id": {
+    "en": "Recover the original attemptId at the sender.",
+    "zh-CN": "回执缺少 attemptId，请从发送端恢复。",
+    "es": "Recupera el attemptId original del emisor.",
+    "pt-BR": "Recupere o attemptId original no remetente."
+  },
+  "duplicate_send_id": {
+    "en": "Send ID reused. Check overlapping files or retries.",
+    "zh-CN": "发送编号重复，请检查文件重叠或重试时复用编号的情况。",
+    "es": "ID de envío repetido. Revisa archivos solapados o reintentos.",
+    "pt-BR": "ID de envio repetido. Confira arquivos sobrepostos ou reenvios."
+  },
+  "conflicting_receipts": {
+    "en": "One send has conflicting results. Verify the link.",
+    "zh-CN": "一次发送有多个结果，请核对关联。",
+    "es": "Un envío tiene resultados incompatibles. Revisa el vínculo.",
+    "pt-BR": "Um envio tem resultados conflitantes. Confira o vínculo."
+  },
+  "conflicting_states": {
+    "en": "Final states disagree for this attempt.",
+    "zh-CN": "本次发送的最终状态不一致。",
+    "es": "Los estados finales del intento no coinciden.",
+    "pt-BR": "Os estados finais da tentativa divergem."
+  },
+  "pending": {
+    "en": "Read the latest task status. No final state yet.",
+    "zh-CN": "尚未结束，请查询最新任务状态。",
+    "es": "Consulta el estado actual. Aún no es definitivo.",
+    "pt-BR": "Consulte o estado atual. Ainda não é definitivo."
+  },
+  "unsuccessful": {
+    "en": "The task ended without success. Check its final state.",
+    "zh-CN": "任务未成功，请检查最终状态。",
+    "es": "La tarea no terminó con éxito. Revisa el estado final.",
+    "pt-BR": "A tarefa terminou sem sucesso. Confira o estado final."
+  },
+  "multiple_results": {
+    "en": "One original message has several results.",
+    "zh-CN": "原始消息对应多个结果，请检查是否重复执行。",
+    "es": "Un mensaje original tiene varios resultados.",
+    "pt-BR": "Uma mensagem original tem vários resultados."
+  },
+  "context_conflict": {
+    "en": "A task appears in different contexts.",
+    "zh-CN": "同一任务出现在多个上下文中。",
+    "es": "La tarea aparece en varios contextos.",
+    "pt-BR": "A tarefa aparece em vários contextos."
+  },
+  "terminal_conflict": {
+    "en": "Final states disagree for this task.",
+    "zh-CN": "同一任务的最终状态冲突。",
+    "es": "Los estados finales de la tarea no coinciden.",
+    "pt-BR": "Os estados finais da tarefa divergem."
+  },
+  "invalid": {
+    "en": "Cannot check these records. Verify the input, field names and limits.",
+    "zh-CN": "无法核对，请检查文件内容、字段名和大小限制。",
+    "es": "No se pudo verificar. Revisa los datos, los campos y los límites.",
+    "pt-BR": "Não foi possível verificar. Confira os dados, os campos e os limites."
+  }
+}

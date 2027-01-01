@@ -151,18 +151,27 @@ def portkey(rows):
 
 
 def check_receipts(args):
+    import sqlite3
     from reconcile import LIMIT, reconcile
     p = argparse.ArgumentParser(description="Match A2A sends and receipts locally")
     p.add_argument("files", nargs="*")
     p.add_argument("--demo", action="store_true")
     p.add_argument("--require-operations", action="store_true", help="Review sends missing operationId")
+    p.add_argument("--journal", metavar="DB", help="Read an existing sender journal directly")
+    p.add_argument("--lang", choices=("en", "zh-CN", "es", "pt-BR"),
+                   help="Write localized UTF-8 text instead of the default JSON")
     spec = p.parse_args(args)
-    if spec.demo and spec.files:
-        p.error("Choose files or --demo")
+    if sum([spec.demo, spec.journal is not None, bool(spec.files)]) > 1:
+        p.error("Choose files, --journal or --demo")
+    if spec.lang:
+        from receipt_text import labels, render
     files = [Path(__file__).parent / "a2a/attempts.jsonl"] if spec.demo else spec.files
     try:
-        require(1 <= len(files) <= 8 and files.count("-") <= 1, "use 1 to 8 files, stdin once")
+        require(spec.journal is not None or (1 <= len(files) <= 8 and files.count("-") <= 1), "use 1 to 8 files, stdin once")
         remaining, data = LIMIT, []
+        if spec.journal is not None:
+            import journal
+            data.append(journal.export(spec.journal))
         for name in files:
             if name == "-":
                 buf = sys.stdin.buffer.read(remaining + 1)
@@ -173,11 +182,19 @@ def check_receipts(args):
             require(remaining >= 0, "8 MiB combined limit")
             data.append(buf)
         report = reconcile(data, require_operations=spec.require_operations)
-    except (OSError, ValueError, RecursionError, Invalid) as exc:
+    except (OSError, ValueError, RecursionError, Invalid, sqlite3.Error) as exc:
         reason = str(exc) if type(exc) in (ValueError, Invalid) else "cannot read file as UTF-8"
-        print(json.dumps(dict(result="invalid", retry_authorized=False, reason=reason)), file=sys.stderr)
+        if spec.journal is not None:
+            reason = "Cannot audit complete journal. Check path, database, size and recorded fields."
+        if spec.lang:
+            sys.stderr.buffer.write((labels(spec.lang)["invalid"] + "\n").encode("utf8"))
+        else:
+            print(json.dumps(dict(result="invalid", retry_authorized=False, reason=reason)), file=sys.stderr)
         return 2
-    print(json.dumps(report))
+    if spec.lang:
+        sys.stdout.buffer.write(render(report, spec.lang, spec.demo).encode("utf8"))
+    else:
+        print(json.dumps(report))
     return int(report["result"] == "review")
 
 

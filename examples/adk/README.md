@@ -47,3 +47,9 @@ Before dispatch, persist a local key for the authorized request. Use a fresh att
 The test supplies the mapping as ground truth. It does not recover it from logs. If all you retained was a transcript, leave the relationship unknown. Avoid merging by text, time or session. No outcome here proves duplicate execution, charges or permission to retry.
 
 For a no-install exercise, compare [two small CSV snapshots](../receipts/) with and without the late receipt. Independent example from A2A Crucible, built and tested with AI assistance.
+
+## Run without instrumenting the peer
+
+With the environment above, run `.venv/bin/python examples/adk/automatic.py`. Two intentional timeout messages come from two isolated runs, a control and an instrumented run. Each makes three explicit calls. The script checks that caller outcomes agree and that the sender journal retains the unresolved first send. It prints an identifier-free report. No live service is involved.
+
+Run `.venv/bin/python tests/hooks.py` for concurrent, failure and recovery checks. Run `.venv/bin/python tests/restart_http.py` to terminate a temporary sender after a loopback server receives the POST. [Setup and limitations](../../a2a/HTTPX.md).

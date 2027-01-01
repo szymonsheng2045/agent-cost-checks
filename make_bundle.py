@@ -1,0 +1,31 @@
+"""Create the optional drop-in a2a_crucible directory without installing a package."""
+from pathlib import Path
+import re
+import zipfile
+
+ROOT = Path(__file__).resolve().parent
+FILES = ("check.py", "journal.py", "sender_audit.py", "operation_audit.py", "reconcile.py",
+         "receipt_text.py", "receipt_labels.json", "a2a/operations.csv", "a2a/attempts.jsonl",
+         "a2a/demo.jsonl", "portkey/demo.jsonl", "LICENSE", "a2a/HTTPX.md")
+
+
+def build(output):
+    # Isolate the standalone scripts' local imports from the host application's modules.
+    with zipfile.ZipFile(output, "x") as archive:
+        def add(name, data):
+            info = zipfile.ZipInfo("a2a_crucible/" + name)
+            info.external_attr = 0o100644 << 16
+            archive.writestr(info, data)
+
+        add("__init__.py", b'"""A2A Crucible offline checks."""\n')
+        for name in FILES:
+            body = (ROOT / name).read_bytes()
+            if name.endswith(".py"):
+                body = re.sub(rb"(?m)^( *)from (reconcile|receipt_text|operation_audit) import ",
+                              rb"\1from .\2 import ", body)
+                body = re.sub(rb"(?m)^( *)import journal$", rb"\1from . import journal", body)
+            add("__main__.py" if name == "check.py" else name, body)
+
+
+if __name__ == "__main__":
+    build(Path("a2a-crucible-sender.zip"))

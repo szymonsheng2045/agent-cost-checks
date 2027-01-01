@@ -69,11 +69,16 @@ async def send(path, scope, message_id, dispatch, *, operation_id=None):
     return result
 
 
-def export(path):
+def export(path, *, scope=None):
     """Read one consistent snapshot. Refuse truncation and nonexistent databases."""
     with closing(sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True)) as db:
         buf = bytearray()
-        for n, (line,) in enumerate(db.execute('SELECT data FROM a2a_events ORDER BY seq'), 1):
+        sql = 'SELECT data FROM a2a_events'
+        if scope is not None:
+            require(identifier(scope), 'invalid scope')
+            sql += " WHERE json_extract(data, '$.scope')=?"
+        rows = db.execute(sql + ' ORDER BY seq', () if scope is None else (scope,))
+        for n, (line,) in enumerate(rows, 1):
             require(n <= 50000, 'row limit')
             data = (line + '\n').encode()
             require(len(buf) + len(data) <= LIMIT, 'byte limit')

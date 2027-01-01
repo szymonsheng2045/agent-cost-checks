@@ -1,5 +1,9 @@
 # Agent cost checks
 
+[HTTPX sender setup](a2a/HTTPX.md#en) · [简体中文](a2a/HTTPX.md#zh-cn) · [Español](a2a/HTTPX.md#es) · [Português (Brasil)](a2a/HTTPX.md#pt-br)
+
+[Download the optional sender ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.3.0/a2a-crucible-sender.zip). For a dedicated async A2A 1.0 JSON-RPC client, capture outgoing attempts and incoming replies without editing the peer. Run `python3 check.py reconcile --journal sender.sqlite` from this source directory. No export step.
+
 Offline checks to run before calculating cost per task. All three work with Python 3.9+ and the standard library. No account, key or upload. [Download ZIP](https://github.com/szymonsheng2045/agent-cost-checks/archive/refs/heads/main.zip), unzip and open a terminal in the directory.
 
 | Question | Run | What the sample reveals |
