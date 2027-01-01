@@ -1,6 +1,6 @@
 # Agent cost checks
 
-[Three offline incident checks](examples/incidents/) · Compare accepted jobs with sends, distinguish retries from duplicate writes and find heartbeat gaps. Includes browser tools, a dependency-free CLI and reproducible fault tests.
+[Three offline incident checks and framework integrations](examples/incidents/) · Compare accepted jobs with sends, distinguish retries from duplicate writes and find heartbeat gaps. Includes browser tools, a dependency-free CLI and reproducible fault tests.
 
 [Receipt monitoring](a2a/WATCH.md#en) · [持续对账与告警](a2a/WATCH.md#zh-cn) · [Alertas de conciliación](a2a/WATCH.md#es) · [Alertas de conciliação](a2a/WATCH.md#pt-br)
 

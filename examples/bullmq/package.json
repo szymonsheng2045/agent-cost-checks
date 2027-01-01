@@ -1,0 +1,14 @@
+{
+  "name": "a2a-bullmq-failure-probe",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Isolated BullMQ crash and stall recovery fixture",
+  "scripts": {
+    "test": "node replay.cjs"
+  },
+  "dependencies": {
+    "bullmq": "6.9.13",
+    "ioredis": "6.2.0"
+  }
+}

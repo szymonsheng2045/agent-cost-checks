@@ -42,3 +42,11 @@ Limit inputs to 10,000 rows per field, 500,000 characters per string, and 8 MB o
 For scheduled checks, start with the [local journal watcher](../../a2a/WATCH.md#en). For a reproducible citation, link a version of this folder at a specific commit and the relevant browser page’s `#experiment` section. Include the framework version and distinguish the simulated clock or model from real production outcomes.
 
 Maintained by the A2A Crucible author. AI assistance was used for code, tests and documentation. The checks are MIT licensed.
+
+
+## Framework-specific checks
+
+- [BullMQ worker recovery](../bullmq/): two executions under the same job ID, using actual isolated Redis and SQLite.
+- [APScheduler](../apscheduler/): compare three intended deadlines against coalesced execution and measure a heartbeat gap.
+- [Recover a lost first observation](recover.py): a local child exits after a saved application receipt. Exact attempt identity permits read-back and closes an active watcher incident. A before-dispatch or legacy row remains unresolved.
+- [Use your own data and keep monitoring](monitor-input.md): input mapping and optional independently hosted heartbeat setup.
