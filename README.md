@@ -1,5 +1,7 @@
 # Agent cost checks
 
+[Langfuse observations vs actual business receipts](examples/langfuse-business-receipts/) · local SDK 5.4.0, independent SQLite and TLS verification; detect a committed write after an error and a later corrupted artifact after a completed tool span.
+
 [Evidence-bound retry review and business handoff](a2a/RETRY.md) · v0.9.0. Classify every operation as hold, suppress or conditional candidate from exact receiver evidence. Route business-result exceptions and technical failures to separate verified destinations. Read the private handoff locally in four languages. [AutoGen reproduction](examples/autogen/) tests four receiver and sender behaviors using real local commits and fixed model responses.
 
 [Independent business outcome verification](a2a/BUSINESS.md) · v0.9.0. Verify a file checksum, external charge or email delivery separately from the app receipt. Detect unconfirmed, failed, reversed, stale and duplicate effects; lookup progress survives restarts.

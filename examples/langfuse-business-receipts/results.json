@@ -1,0 +1,39 @@
+{
+  "langfuse_sdk": "5.4.0",
+  "span_exporter": "actual SDK / in-memory exporter",
+  "observations": {
+    "reserve": {
+      "status": "ERROR",
+      "level": "DEFAULT",
+      "type": "tool"
+    },
+    "write-export": {
+      "status": "UNSET",
+      "level": "DEFAULT",
+      "type": "tool"
+    }
+  },
+  "real_local_reservations": 1,
+  "ack_lost_but_committed": {
+    "recovered_receipts": 1,
+    "confirmed_business_results": 2,
+    "retry_review": {
+      "hold": 0,
+      "suppress": 2,
+      "candidate": 0
+    }
+  },
+  "successful_span_but_corrupt_artifact": {
+    "business_failed": 1,
+    "retry_review": {
+      "hold": 1,
+      "suppress": 1,
+      "candidate": 0
+    }
+  },
+  "restored_artifact": {
+    "confirmed": 2,
+    "active_incidents": 0
+  },
+  "automatic_retry": false
+}
