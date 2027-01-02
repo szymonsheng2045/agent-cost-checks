@@ -1,6 +1,8 @@
-# Verify downstream business outcomes · v0.8.1
+# Verify downstream business outcomes · v0.9.0
 
-[Download Python ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.8.1/a2a-crucible-sender.zip) · [Browser setup](https://a2a-crucible.xyz/a2a-receipt-monitor/) · [HTTPS receipt integration](REMOTE.md)
+[Retry review and optional business-owner handoff · English / 简体中文 / Español / Português](RETRY.md)
+
+[Download Python ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.9.0/a2a-crucible-sender.zip) · [Browser setup](https://a2a-crucible.xyz/a2a-receipt-monitor/) · [HTTPS receipt integration](REMOTE.md)
 
 ## en
 
@@ -68,7 +70,7 @@ The original A2A journal stays unchanged. Older exact effectId receipts are trus
 
 ## Receiver-side live verification
 
-Use the v0.8.1 helpers from your own authenticated app. Persist the original physical binding at dispatch or when the provider returns its exact artifact identity. A lookup by guessed business number or filename alone is insufficient.
+Use the v0.9.0 helpers from your own authenticated app. Persist the original physical binding at dispatch or when the provider returns its exact artifact identity. A lookup by guessed business number or filename alone is insufficient.
 
     import sqlite3
     from a2a_crucible.receipt_endpoint import init_storage, remember, register_check, application

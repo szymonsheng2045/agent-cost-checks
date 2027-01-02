@@ -81,7 +81,8 @@ class HTTPSFixtureBase(unittest.TestCase):
                         result.append(int(status[:3]))
                     body = fixture.api(dict(PATH_INFO=parts.path, QUERY_STRING=parts.query,
                                             REQUEST_METHOD='GET', HTTP_AUTHORIZATION=self.headers.get('Authorization',''),
-                                            HTTP_X_A2A_BUSINESS_EVIDENCE=self.headers.get('X-A2A-Business-Evidence','')),
+                                            HTTP_X_A2A_BUSINESS_EVIDENCE=self.headers.get('X-A2A-Business-Evidence',''),
+                                            HTTP_X_A2A_RETRY_EVIDENCE=self.headers.get('X-A2A-Retry-Evidence','')),
                                        start)[0]
                     status = result[0]
                 self.send_response(status)

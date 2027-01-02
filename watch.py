@@ -21,6 +21,7 @@ from incremental import init, scan
 from recovery import Recovery, execute_once
 from remote_receipts import RemoteSource
 from business_tracker import BusinessTracker, init as init_business
+from retry_decisions import decisions, ingest as ingest_retry, write_handoff, owner_for_reason
 
 
 def emit(event):
@@ -60,6 +61,8 @@ def state(path):
         with closing(sqlite3.connect(name)) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS revision(value TEXT);
+                CREATE TABLE IF NOT EXISTS role_revision(role TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS handoff_generation(id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS recovery_position(id INTEGER PRIMARY KEY CHECK(id=1), pending INTEGER NOT NULL, enrichment INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS activity(day INTEGER PRIMARY KEY, latest INTEGER);
                 CREATE TABLE IF NOT EXISTS checkpoint(size INTEGER, prefix TEXT);
@@ -80,6 +83,7 @@ def texts(lang):
 class Monitor:
     def __init__(self, path, db, lang='en', grace=300, url='', post=deliver, output=emit, demo=False, receipts_db=None, receipt_source=None, business=False, business_grace=None, business_max_age=3600):
         self.path, self.db, self.t = path, db, texts(lang)
+        self.lang=lang
         self.url, self.post, self.output = url, post, output
         self.grace, self.demo = grace, demo
         self.dest = digest(url.encode()) if url else ''
@@ -117,7 +121,7 @@ class Monitor:
         if self.demo:
             text = self.t['example'] + ' · ' + text
         event = dict(schema='a2a-watch-v1', event_id=uuid4().hex, observed_at=now,
-                     change=change, reason=reason, count=len(rows), sample_rows=rows[:5],
+                     change=change, reason=reason, owner=owner_for_reason(reason), count=len(rows), sample_rows=rows[:5],
                      demo=self.demo, retry_authorized=False, text=text)
         self.db.execute('INSERT INTO outbox(body,dest) VALUES (?,?)', (json.dumps(event), self.dest))
 
@@ -170,6 +174,8 @@ class Monitor:
                     self.business.sync()
                 if self.recovery and not self.recovery_failed:
                     self.business.ingest(self.recovery.business_checked,self.recovery.business_results)
+                    ingest_retry(db,self.recovery.business_checked,self.recovery.retry_results)
+
                 findings,self.business_summary=self.business.inspect(now)
                 current.update(findings)
                 db.execute('RELEASE business_scan')
@@ -214,6 +220,8 @@ class Monitor:
         if changes:
             db.execute('DELETE FROM revision')
             db.execute('INSERT INTO revision VALUES(?)', (uuid4().hex,))
+            for role in {owner_for_reason(reason) for _,reason in changes}:
+                db.execute('INSERT OR REPLACE INTO role_revision VALUES(?,?)',(role,uuid4().hex))
         for (change, reason), rows in changes.items():
             self.enqueue(now, change, reason, sorted(rows))
         return report
@@ -244,6 +252,10 @@ class Monitor:
                 self.db.execute('DELETE FROM outbox WHERE id=?', (seq,))
 
     def tick(self, now):
+        generation=uuid4().hex
+        if self.business:
+            with self.db:
+                self.db.execute('INSERT OR REPLACE INTO handoff_generation VALUES(1,?)',(generation,))
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
             report = self.inspect(now)
@@ -262,7 +274,24 @@ class Monitor:
         if self.business:
             summary.update(business=self.business_summary,business_available=not self.business_failed and bool(report),
                            last_downstream_confirmed_at=self.business.last_positive())
-        return (2 if queued or not report or self.recovery_failed or self.business_failed else int(bool(active))), summary
+            try:
+                uncertain={'operation_conflict','conflicting_receipts','conflicting_states',
+                           'duplicate_send_id','effect_reused','operation_multiple_effects',
+                           'operation_multiple_results','multiple_results','context_conflict',
+                           'terminal_conflict','missing_send','missing_attempt_id'}
+                trustworthy=bool(report and not self.business_failed and not self.recovery_failed and
+                                  not any(i['reason'] in uncertain for i in report['issues']))
+                verdicts=decisions(self.db,self.path,self.business,now,trustworthy)
+                incidents=[dict(reason=reason,owner=owner_for_reason(reason),
+                                journal_row=int(key.split(':')[-1]) if key.split(':')[-1].isdigit() else None,
+                                since=since,alerted=bool(notified))
+                           for key,reason,since,notified in self.db.execute('SELECT k,reason,since,notified FROM active ORDER BY k')]
+                retry_counts,handoff=write_handoff(self.path,now,self.lang,verdicts,incidents,trustworthy,generation)
+                summary.update(retry_decisions=retry_counts,handoff_path=str(handoff))
+            except (OSError,sqlite3.Error,ValueError,TypeError,KeyError):
+                summary['handoff_error']=True
+
+        return (2 if queued or not report or self.recovery_failed or self.business_failed or summary.get('handoff_error') else int(bool(active))), summary
 
 
 def example(lang):

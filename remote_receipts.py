@@ -56,7 +56,10 @@ class RemoteSource:
         """Opt into the v2 outcome extension. Older read endpoints still work."""
         return self._lookup(refs, True)
 
-    def _lookup(self, refs, business):
+    def lookup_decisions(self, refs):
+        return self._lookup(refs, True, retry=True)
+
+    def _lookup(self, refs, business, retry=False):
         require(len(refs) <= MAX_KEYS, 'receipt query too large')
         expected = {lookup_key(ref, operation): (ref, operation) for ref, operation in refs}
         require(len(expected) == len(refs), 'duplicate receipt key')
@@ -66,6 +69,8 @@ class RemoteSource:
                    'User-Agent': 'A2A-Crucible-Receipt/1'}
         if business:
             headers['X-A2A-Business-Evidence'] = '1'
+        if retry:
+            headers['X-A2A-Retry-Evidence'] = '1'
         try:
             with closing(http.client.HTTPSConnection(self.url.hostname, self.url.port,
                                                      timeout=25 if business else 5, context=self.context)) as client:
@@ -80,6 +85,8 @@ class RemoteSource:
         require(len(raw) <= MAX_BODY, 'receipt response exceeds limit')
         data = json.loads(raw, object_pairs_hook=unique)
         allowed = ({'complete','receipts'}, {'complete','receipts','business'}) if business else ({'complete','receipts'},)
+        if retry:
+            allowed=allowed+({'complete','receipts','business','retry'},)
         require(isinstance(data, dict) and set(data) in allowed and
                 data['complete'] is True and isinstance(data['receipts'], list) and
                 len(data['receipts']) <= len(expected), 'incomplete receipt lookup')
@@ -114,6 +121,21 @@ class RemoteSource:
                 seen.add(key)
                 ref, operation = expected[key]
                 outcomes.append(validate(record, ref, operation))
+        if retry:
+            claims = None
+            if 'retry' in data:
+                from retry_decisions import validate_claim
+                claims=[]
+                require(isinstance(data['retry'],list) and len(data['retry'])<=len(expected),'invalid retry response')
+                seen=set()
+                for item in data['retry']:
+                    require(isinstance(item,dict),'invalid retry claim')
+                    key=item.get('key')
+                    require(isinstance(key,str) and key in expected and key not in seen,'unknown or repeated retry key')
+                    seen.add(key)
+                    ref,operation=expected[key]
+                    claims.append(validate_claim(item,ref,operation))
+            return results,outcomes,claims
         return results, outcomes
 
 

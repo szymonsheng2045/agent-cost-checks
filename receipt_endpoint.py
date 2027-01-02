@@ -12,6 +12,7 @@ from remote_receipts import KEY, MAX_BODY, MAX_KEYS, lookup_key, wire_receipt
 from business_outcomes import outcome, validate
 from recovery import binding
 from reconcile import identifier
+from retry_decisions import validate_claim
 
 
 def init_storage(db):
@@ -21,6 +22,8 @@ def init_storage(db):
         key TEXT PRIMARY KEY, scope TEXT NOT NULL, evidence TEXT NOT NULL, observed_at INTEGER NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS a2a_business_checks_v1(
         key TEXT PRIMARY KEY, scope TEXT NOT NULL, definition TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS a2a_retry_evidence_v1(
+        key TEXT PRIMARY KEY, scope TEXT NOT NULL, evidence TEXT NOT NULL, observed_at INTEGER NOT NULL)""")
 
 
 def remember(db, receipt):
@@ -61,6 +64,25 @@ def remember_outcome(db, evidence):
                (clean['key'],clean['scope'],raw,clean['observedAt']))
 
 
+
+def remember_retry(db, evidence):
+    """Store a receiver-authoritative assertion in the same durable transaction.
+    Caller must actually close the original operation or enforce exact deduplication.
+    A missing result, cancellation request or snapshot alone is insufficient.
+    """
+    clean=validate_claim(evidence,evidence,evidence['operationId'])
+    init_storage(db)
+    raw=json.dumps(clean,sort_keys=True,separators=(',',':'),ensure_ascii=False)
+    old=db.execute('SELECT evidence,observed_at FROM a2a_retry_evidence_v1 WHERE key=?',(clean['key'],)).fetchone()
+    if old:
+        require(clean['observedAt']>=old[1],'out-of-order retry evidence')
+        if clean['observedAt']==old[1]:
+            require(raw==old[0],'conflicting retry evidence')
+            return
+    db.execute("""INSERT INTO a2a_retry_evidence_v1 VALUES(?,?,?,?)
+        ON CONFLICT(key) DO UPDATE SET evidence=excluded.evidence,observed_at=excluded.observed_at""",
+        (clean['key'],clean['scope'],raw,clean['observedAt']))
+
 def register_check(db, ref, operation, kind, expected):
     """Save an exact authorized attempt-to-artifact mapping. The GET endpoint cannot modify it."""
     binding(ref)
@@ -85,7 +107,7 @@ def checked(resolver, item):
         return outcome(ref,op,'unavailable')
 
 
-def response(db_path, scopes, keys, business=False, resolver=None):
+def response(db_path, scopes, keys, business=False, resolver=None, retry=False):
     require(len(keys) <= MAX_KEYS and len(set(keys)) == len(keys) and
             all(KEY.fullmatch(key) for key in keys), 'invalid receipt keys')
     with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+'?mode=ro',
@@ -95,6 +117,7 @@ def response(db_path, scopes, keys, business=False, resolver=None):
         db.execute('SELECT key FROM a2a_remote_receipts_v1 LIMIT 0')
         rows = []
         outcomes = []
+        claims = []
         live = []
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         for key in keys:
@@ -102,6 +125,10 @@ def response(db_path, scopes, keys, business=False, resolver=None):
                              (key,)).fetchone()
             if row and row[0] in scopes:
                 rows.append(json.loads(row[1], object_pairs_hook=unique))
+            if retry and 'a2a_retry_evidence_v1' in tables:
+                proof=db.execute('SELECT scope,evidence FROM a2a_retry_evidence_v1 WHERE key=?',(key,)).fetchone()
+                if proof and proof[0] in scopes:
+                    claims.append(json.loads(proof[1],object_pairs_hook=unique))
             if not business:
                 continue
             check=(db.execute('SELECT scope,definition FROM a2a_business_checks_v1 WHERE key=?',(key,)).fetchone()
@@ -123,6 +150,8 @@ def response(db_path, scopes, keys, business=False, resolver=None):
     body=dict(complete=True,receipts=rows)
     if business:
         body['business']=outcomes
+    if retry:
+        body['retry']=claims
     raw = json.dumps(body, ensure_ascii=False).encode()
     require(len(raw) <= MAX_BODY, 'receipt body exceeds limit')
     return raw
@@ -148,7 +177,8 @@ def application(db_path, scopes, token, resolver=None):
                                  strict_parsing=True, max_num_fields=1)
                 require(set(query) == {'keys'} and len(query['keys']) == 1, 'invalid query')
                 extension=env.get('HTTP_X_A2A_BUSINESS_EVIDENCE')=='1'
-                body = response(db_path, scopes, query['keys'][0].split(',') if query['keys'][0] else [],extension,resolver)
+                retry=extension and env.get('HTTP_X_A2A_RETRY_EVIDENCE')=='1'
+                body = response(db_path, scopes, query['keys'][0].split(',') if query['keys'][0] else [],extension,resolver,retry)
             except (TypeError, ValueError, OSError, sqlite3.Error):
                 status = '503 Service Unavailable'
         start(status, [('Content-Type', 'application/json'), ('Cache-Control', 'no-store'),

@@ -1,0 +1,126 @@
+{
+  "framework": "autogen-agentchat 0.7.5",
+  "clock": "controlled synthetic TTL",
+  "model": "ReplayChatCompletionClient (no paid calls)",
+  "cases": [
+    {
+      "mode": "naive",
+      "tool_requests": 2,
+      "physical_attempts": 2,
+      "durable_effects": 2,
+      "attempts": [
+        {
+          "attempt": 1,
+          "effect": 1,
+          "provider_clock": 1000
+        },
+        {
+          "attempt": 2,
+          "effect": 2,
+          "provider_clock": 1001
+        }
+      ],
+      "guarded": false,
+      "current_business_decision": "hold",
+      "within_window": "hold",
+      "after_window": "hold",
+      "automatic_retry_authorized": false,
+      "message_types": [
+        "TextMessage",
+        "ToolCallRequestEvent",
+        "ToolCallExecutionEvent",
+        "ToolCallRequestEvent",
+        "ToolCallExecutionEvent",
+        "TextMessage"
+      ]
+    },
+    {
+      "mode": "dedupe",
+      "tool_requests": 2,
+      "physical_attempts": 2,
+      "durable_effects": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "effect": 1,
+          "provider_clock": 1000
+        },
+        {
+          "attempt": 2,
+          "effect": 1,
+          "provider_clock": 1001
+        }
+      ],
+      "guarded": false,
+      "current_business_decision": "suppress",
+      "within_window": "candidate",
+      "after_window": "hold",
+      "automatic_retry_authorized": false,
+      "message_types": [
+        "TextMessage",
+        "ToolCallRequestEvent",
+        "ToolCallExecutionEvent",
+        "ToolCallRequestEvent",
+        "ToolCallExecutionEvent",
+        "TextMessage"
+      ]
+    },
+    {
+      "mode": "expired",
+      "tool_requests": 2,
+      "physical_attempts": 2,
+      "durable_effects": 2,
+      "attempts": [
+        {
+          "attempt": 1,
+          "effect": 1,
+          "provider_clock": 1000
+        },
+        {
+          "attempt": 2,
+          "effect": 2,
+          "provider_clock": 1061
+        }
+      ],
+      "guarded": false,
+      "current_business_decision": "hold",
+      "within_window": "candidate",
+      "after_window": "hold",
+      "automatic_retry_authorized": false,
+      "message_types": [
+        "TextMessage",
+        "ToolCallRequestEvent",
+        "ToolCallExecutionEvent",
+        "ToolCallRequestEvent",
+        "ToolCallExecutionEvent",
+        "TextMessage"
+      ]
+    },
+    {
+      "mode": "guarded",
+      "tool_requests": 2,
+      "physical_attempts": 1,
+      "durable_effects": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "effect": 1,
+          "provider_clock": 1000
+        }
+      ],
+      "guarded": true,
+      "current_business_decision": "suppress",
+      "within_window": "candidate",
+      "after_window": "hold",
+      "automatic_retry_authorized": false,
+      "message_types": [
+        "TextMessage",
+        "ToolCallRequestEvent",
+        "ToolCallExecutionEvent",
+        "ToolCallRequestEvent",
+        "ToolCallExecutionEvent",
+        "TextMessage"
+      ]
+    }
+  ]
+}

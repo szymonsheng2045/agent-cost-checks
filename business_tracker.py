@@ -7,6 +7,7 @@ from pathlib import Path
 
 from reconcile import normalize, unique
 from remote_receipts import lookup_key
+from retry_decisions import init as init_retry, record_binding
 
 
 def digest(*items):
@@ -25,6 +26,7 @@ def init(db):
     db.execute("""CREATE TABLE IF NOT EXISTS business_effects(
         k TEXT NOT NULL, effect TEXT NOT NULL, PRIMARY KEY(k,effect))""")
     db.execute("CREATE TABLE IF NOT EXISTS business_last_positive(id INTEGER PRIMARY KEY CHECK(id=1), observed INTEGER NOT NULL)")
+    init_retry(db)
 
 
 
@@ -45,7 +47,8 @@ class BusinessTracker:
             source.execute('BEGIN')
             for seq, raw in source.execute('SELECT seq,data FROM a2a_events WHERE seq>? ORDER BY seq',(last,)):
                 last=seq
-                kind,(scope,msg),attempt,_,_,_,operation,effect,*_=normalize(json.loads(raw,object_pairs_hook=unique),'business journal')
+                data=json.loads(raw,object_pairs_hook=unique)
+                kind,(scope,msg),attempt,_,_,_,operation,effect,*_=normalize(data,'business journal')
                 if not attempt:
                     continue
                 exact=digest(scope,msg,attempt)
@@ -55,6 +58,7 @@ class BusinessTracker:
                     db.execute("""INSERT OR IGNORE INTO business_attempts(k,binding_hash,seq,group_id,scope_hash)
                                   VALUES(?,?,?,?,?)""",
                                (key,exact,seq,digest(scope,operation) if operation else '',digest(scope)))
+                    record_binding(db,key,data.get('retryBinding'))
                 elif kind=='receipt' and effect:
                     rows=db.execute('SELECT k,group_id,scope_hash FROM business_attempts WHERE binding_hash=?',(exact,)).fetchall()
                     if len(rows)!=1 or not rows[0][1]:

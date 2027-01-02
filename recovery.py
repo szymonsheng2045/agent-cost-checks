@@ -215,6 +215,7 @@ class Recovery:
     def recover(self, report, business=False, business_candidates=()):
         self.business_results = None
         self.business_checked = []
+        self.retry_results=None
         candidates = sorted({int(i['lines'][0].split(':')[1]) for i in report['issues']
                              if i['reason'] in ('missing_receipt','pending')} | set(business_candidates))
         ordered = [n for n in candidates if n > self.cursor] + [n for n in candidates if n <= self.cursor]
@@ -252,7 +253,10 @@ class Recovery:
         if self.remote is not None:
             if business and hasattr(self.remote,'lookup_business'):
                 from remote_receipts import lookup_key
-                rows,self.business_results=self.remote.lookup_business(refs)
+                if hasattr(self.remote,'lookup_decisions'):
+                    rows,self.business_results,self.retry_results=self.remote.lookup_decisions(refs)
+                else:
+                    rows,self.business_results=self.remote.lookup_business(refs)
                 self.business_checked=[lookup_key(ref,op) for ref,op in refs]
             else:
                 rows=self.remote.lookup(refs)

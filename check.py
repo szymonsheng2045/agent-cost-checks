@@ -199,6 +199,9 @@ def check_receipts(args):
 
 
 def main():
+    if sys.argv[1:2] == ["handoff"]:
+        from retry_decisions import main as handoff_main
+        return handoff_main(sys.argv[2:])
     if sys.argv[1:2] == ["watch"]:
         from watch import main as watch_main
         return watch_main(sys.argv[2:])

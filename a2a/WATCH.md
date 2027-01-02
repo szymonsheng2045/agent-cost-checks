@@ -1,8 +1,10 @@
-# A2A receipt monitor · v0.8.1
+# A2A receipt monitor · v0.9.0
+
+[Retry review and optional business-owner handoff · English / 简体中文 / Español / Português](RETRY.md)
 
 [English](#en) · [简体中文](#zh-cn) · [Español](#es) · [Português (Brasil)](#pt-br)
 
-[ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.8.1/a2a-crucible-sender.zip) · [Business outcome checks](BUSINESS.md) · [Linux service](#systemd) · [JSON](#contract) · [GitHub feedback](https://github.com/szymonsheng2045/agent-cost-checks/issues/new?template=monitor.yml)
+[ZIP](https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.9.0/a2a-crucible-sender.zip) · [Business outcome checks](BUSINESS.md) · [Linux service](#systemd) · [JSON](#contract) · [GitHub feedback](https://github.com/szymonsheng2045/agent-cost-checks/issues/new?template=monitor.yml)
 
 [Automatic recovery · 自动恢复 · Recuperación · Recuperação](RECOVERY.md) · `--receipts-db receiver.sqlite` · `--recovery-demo`
 

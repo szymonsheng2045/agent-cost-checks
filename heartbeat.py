@@ -41,16 +41,21 @@ class Heartbeat:
 
     def tick(self, now, summary):
         counts = dict(self.db.execute('SELECT reason,count(*) FROM active WHERE notified=1 GROUP BY reason'))
-        health = 'unavailable' if summary['attempts'] is None or summary.get('recovery_available') is False or summary.get('business_available') is False else 'ok'
+        health = 'unavailable' if summary['attempts'] is None or summary.get('recovery_available') is False or summary.get('business_available') is False or summary.get('handoff_error') else 'ok'
         if summary['queued']:
             counts['delivery'] = 1
         revision = self.db.execute('SELECT value FROM revision').fetchone()
-        value = (health, counts, summary['active']-summary['alerted'], revision[0] if revision else '')
+        roles=dict(self.db.execute('SELECT role,value FROM role_revision'))
+        retry=summary.get('retry_decisions')
+        value = (health, counts, summary['active']-summary['alerted'], revision[0] if revision else '', roles, retry)
         if now < self.next and (self.error or value == self.prev):
             return self.error
         self.seq = max(self.seq+1, time.time_ns()//1000000)
         try:
             payload = dict(seq=self.seq, at=now, health=health, counts=counts, waiting=value[2], revision=value[3])
+            payload.update(operatorRevision=roles.get('operator',''),businessRevision=roles.get('business',''))
+            if retry is not None:
+                payload['retrySummary']=retry
             # Do not change the ordinary heartbeat cadence for a newer positive observation.
             positive = summary.get('last_downstream_confirmed_at')
             if type(positive) is int and 0 < positive <= now+300:

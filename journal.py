@@ -25,13 +25,19 @@ def append(path, row):
 class RetryHeld(ValueError):
     """An operation already has a recorded attempt. Inspect the original result."""
 
-def begin(path, scope, message_id, *, operation_id=None, hold_retries=False):
+def begin(path, scope, message_id, *, operation_id=None, hold_retries=None, retry_binding=None):
     """Commit first. A write failure stops the caller before dispatch."""
     attempt = dict(scope=scope, messageId=message_id, attemptId=uuid4().hex)
     row = dict(attempt, kind='send')
     if operation_id is not None:
         require(identifier(operation_id), 'invalid operation ID')
         row['operationId'] = operation_id
+    if retry_binding is not None:
+        from retry_decisions import validate_binding
+        require(identifier(operation_id),'stable operation required for retry binding')
+        row['retryBinding'] = validate_binding(retry_binding)
+    if hold_retries is None:
+        hold_retries = retry_binding is not None
     if not hold_retries:
         append(path, row)
         return attempt
@@ -73,9 +79,9 @@ def observe(path, attempt, event, *, effect_id=None):
     append(path, row)
 
 
-async def send(path, scope, message_id, dispatch, *, operation_id=None, hold_retries=False, pass_attempt=False):
+async def send(path, scope, message_id, dispatch, *, operation_id=None, hold_retries=None, pass_attempt=False, retry_binding=None):
     """Optional guard; pass_attempt=True supplies the exact reference to the async callback."""
-    attempt = begin(path, scope, message_id, operation_id=operation_id, hold_retries=hold_retries)
+    attempt = begin(path, scope, message_id, operation_id=operation_id, hold_retries=hold_retries, retry_binding=retry_binding)
     result = await (dispatch(dict(attempt)) if pass_attempt else dispatch())
     try:
         if isinstance(result, dict):
