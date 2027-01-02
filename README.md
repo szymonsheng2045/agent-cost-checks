@@ -1,5 +1,17 @@
 # Agent cost checks
 
+**AI agent execution reliability:** reconcile outgoing tasks and receipts, verify the actual downstream result, and catch duplicate business writes or a silent watcher.
+
+[AI Agent Failure Experiments](https://a2a-crucible.xyz/agent-failure-experiments/) collects nine controlled fault reproductions with real frameworks, measured outcomes, pinned source and explicit limits. [Versioned results JSON](examples/agent-failure-experiments-v1.json) can be used offline. The tests use synthetic business data; they do not rank frameworks or measure production failure rates.
+
+Run the official v0.9.0 wheel without downloading and extracting a ZIP (requires [uv](https://docs.astral.sh/uv/getting-started/installation/)):
+
+```sh
+uvx --from https://github.com/szymonsheng2045/agent-cost-checks/releases/download/v0.9.0/a2a_crucible-0.9.0-py3-none-any.whl a2a-crucible watch --business-demo
+```
+
+The local demo opens an unconfirmed business result, clears it when the receiver confirms the effect, and flags a duplicate destination write. It uses no model API key or remote account. [Connect one real workflow](https://a2a-crucible.xyz/a2a-receipt-monitor/#watch) with a private sender journal, optional read-only receiver lookup and independent hosted heartbeat. The hosted trial lasts 24 hours without a card; the CLI is free under MIT.
+
 [Langfuse observations vs actual business receipts](examples/langfuse-business-receipts/) · local SDK 5.4.0, independent SQLite and TLS verification; detect a committed write after an error and a later corrupted artifact after a completed tool span.
 
 [Evidence-bound retry review and business handoff](a2a/RETRY.md) · v0.9.0. Classify every operation as hold, suppress or conditional candidate from exact receiver evidence. Route business-result exceptions and technical failures to separate verified destinations. Read the private handoff locally in four languages. [AutoGen reproduction](examples/autogen/) tests four receiver and sender behaviors using real local commits and fixed model responses.

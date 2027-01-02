@@ -1,0 +1,118 @@
+{
+  "title": "Agent failure reproduction library",
+  "version": "1.0.0",
+  "published": "2027-01-02",
+  "license": "https://opensource.org/license/mit",
+  "source_commit": "80196034d8e9d18e252edf54c628777ad651e1e1",
+  "methodology": "Independent controlled fault injections using real framework execution, isolated local receivers and synthetic business data. Different experiments have different denominators and are not a model or framework ranking. Outcome evidence is checked independently of status and receipt; unknown outcomes never authorize retries.",
+  "experiments": [
+    {
+      "id": "fastapi",
+      "framework": "FastAPI",
+      "scenario": "Missing task / receipt",
+      "scope": "3 injected exit points",
+      "observed": "HTTP 202 in all three; durable rows: 0, 1, 1. One missing receipt cleared only after a receiver read.",
+      "limits": "A sender journal cannot reveal work that never reached its first send record. The parent controls the child exit.",
+      "script": "fastapi/after_202.py",
+      "tool": "/agent-missing-task-checker/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/fastapi",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/fastapi/after_202.py"
+    },
+    {
+      "id": "agno",
+      "framework": "Agno",
+      "scenario": "Duplicate business effect",
+      "scope": "2 receiver policies",
+      "observed": "Two tool calls and two replies in each replay; 2 saved rows with distinct keys, 1 with a receiver-enforced stable key.",
+      "limits": "Scripted model transport; fixed payload and temporary SQLite receiver.",
+      "script": "agno/replay.py",
+      "tool": "/agent-duplicate-execution-checker/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/agno",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/agno/replay.py"
+    },
+    {
+      "id": "bullmq",
+      "framework": "BullMQ 6.9.13 / Redis 8.6.2",
+      "scenario": "Stalled worker replay",
+      "scope": "2 receiver policies",
+      "observed": "One completed Redis job and two executions in both runs; 2 versus 1 durable rows; one missing attempt receipt in both runs.",
+      "limits": "A disposable worker is killed after commit. Tests stalled-job recovery, not every Redis failure.",
+      "script": "bullmq/replay.cjs",
+      "tool": "/agent-duplicate-execution-checker/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/bullmq",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/bullmq/replay.cjs"
+    },
+    {
+      "id": "apscheduler",
+      "framework": "APScheduler 3.11.2",
+      "scenario": "Missed schedules / heartbeat",
+      "scope": "3 overdue deadlines + pause/resume",
+      "observed": "Coalescing off: 3 completions. On: 1 completion, 2 expected deadlines without executions. A pause also crossed the 3-second heartbeat threshold.",
+      "limits": "Expected deadlines are independently recorded. Coalescing is intentional; the business contract determines whether it is harmful.",
+      "script": "apscheduler/probe.py",
+      "tool": "/heartbeat-monitor-calculator/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/apscheduler",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/apscheduler/probe.py"
+    },
+    {
+      "id": "autogen",
+      "framework": "AutoGen 0.7.5",
+      "scenario": "Retry after idempotency expiry",
+      "scope": "4 controlled replays",
+      "observed": "Two tool requests each: new key 2 effects; valid same-key lease 1; expired lease 2; sender hold 1.",
+      "limits": "ReplayChatCompletionClient; synthetic 60-second retention, deterministic clock; not a provider guarantee.",
+      "script": "autogen/retry_window.py",
+      "tool": "/agent-duplicate-execution-checker/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/autogen",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/autogen/retry_window.py"
+    },
+    {
+      "id": "rq-worker-outcome",
+      "framework": "RQ 3.1.0 / Redis 8.6.2",
+      "scenario": "Lost queue job / committed file",
+      "scope": "2 worker crash points",
+      "observed": "One queued job absent from checked queues and registries; one failed job with a verified CSV. Both lacked receipts; one downstream result confirmed.",
+      "limits": "Private Redis and authenticated loopback HTTPS. A missing file cannot authorize a retry.",
+      "script": "rq-worker-outcome/verify.py",
+      "tool": "/agent-missing-task-checker/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/rq-worker-outcome",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/rq-worker-outcome/verify.py"
+    },
+    {
+      "id": "prefect-artifact",
+      "framework": "Prefect 3.10.0",
+      "scenario": "Completed flow, changed artifact",
+      "scope": "4 observations of one CSV",
+      "observed": "Flow stays Completed as independent file evidence changes: confirmed → failed checksum → unconfirmed missing → confirmed.",
+      "limits": "Local Prefect server; controlled file edits. A valid file does not prove customer access.",
+      "script": "prefect-artifact/verify.py",
+      "tool": "/a2a-receipt-monitor/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/prefect-artifact",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/prefect-artifact/verify.py"
+    },
+    {
+      "id": "smolagents-mail",
+      "framework": "smolagents 1.26.2",
+      "scenario": "SMTP acknowledgment loss",
+      "scope": "3 attempted dispatches",
+      "observed": "First acknowledgment lost after write; a deliberate retry produces 2 mailbox writes with 1 Message-ID. Sender hold blocks the third.",
+      "limits": "Real local SMTP, scripted model response, exact attempt bindings. No external recipient or delivery claim.",
+      "script": "smolagents-mail/verify.py",
+      "tool": "/agent-duplicate-execution-checker/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/smolagents-mail",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/smolagents-mail/verify.py"
+    },
+    {
+      "id": "langfuse-business-receipts",
+      "framework": "Langfuse SDK 5.4.0",
+      "scenario": "Trace status disagrees with business proof",
+      "scope": "2 tool observations + artifact change",
+      "observed": "ERROR span after committed reservation; an initially successful export later fails checksum. Restoring the bytes leaves 2 confirmed results and 0 open incidents.",
+      "limits": "Real SDK and local exporter, SQLite and authenticated HTTPS. No Langfuse server or customer logs.",
+      "script": "langfuse-business-receipts/reproduce.py",
+      "tool": "/a2a-receipt-monitor/",
+      "source": "https://github.com/szymonsheng2045/agent-cost-checks/tree/80196034d8e9d18e252edf54c628777ad651e1e1/examples/langfuse-business-receipts",
+      "code": "https://github.com/szymonsheng2045/agent-cost-checks/blob/80196034d8e9d18e252edf54c628777ad651e1e1/examples/langfuse-business-receipts/reproduce.py"
+    }
+  ]
+}
