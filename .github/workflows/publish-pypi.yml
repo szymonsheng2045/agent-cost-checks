@@ -1,0 +1,80 @@
+name: Build and optionally publish A2A Crucible
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Reviewed release tag in packaging/releases.json
+        required: true
+        default: v0.9.0
+        type: string
+      publish:
+        description: Upload to PyPI with Trusted Publishing (default is build only)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Require a reviewed release
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python packaging/prepare_distribution.py --tag "$RELEASE_TAG" --check-manifest
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          path: release-src
+          persist-credentials: false
+      - name: Stage, build and check release
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          python -m pip install build==1.6.1 hatchling==1.33.0 twine==7.0.0
+          python packaging/prepare_distribution.py --tag "$RELEASE_TAG" --source release-src --stage publish-source
+          export SOURCE_DATE_EPOCH="$(git -C release-src show -s --format=%ct HEAD)"
+          python -m build --no-isolation --wheel --sdist --outdir "$PWD/dist" publish-source
+          python -m twine check --strict dist/*
+          python packaging/verify_distribution.py --stage publish-source --dist dist
+      - name: Install the wheel in a clean environment and run offline examples
+        run: |
+          python -m venv "$RUNNER_TEMP/a2a-smoke"
+          "$RUNNER_TEMP/a2a-smoke/bin/python" -m pip install --no-index --no-deps dist/*.whl
+          "$RUNNER_TEMP/a2a-smoke/bin/a2a-crucible" watch --business-demo
+          "$RUNNER_TEMP/a2a-smoke/bin/a2a-crucible" handoff --help
+          "$RUNNER_TEMP/a2a-smoke/bin/python" -m a2a_crucible --help
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-dist
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/a2a-crucible/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pypi-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist

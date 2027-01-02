@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "a2a-crucible"
+version = "@VERSION@"
+description = "Local receipt reconciliation, evidence-bound retry review and independent agent workflow monitoring"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+dependencies = []
+keywords = ["a2a", "agents", "idempotency", "reconciliation", "monitoring"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Quality Assurance"
+]
+
+[project.scripts]
+a2a-crucible = "a2a_crucible.__main__:main"
+
+[project.urls]
+Homepage = "https://a2a-crucible.xyz/a2a-receipt-monitor/"
+Repository = "https://github.com/szymonsheng2045/agent-cost-checks"
+Documentation = "https://github.com/szymonsheng2045/agent-cost-checks/blob/v@VERSION@/a2a/RETRY.md"
+Issues = "https://github.com/szymonsheng2045/agent-cost-checks/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["a2a_crucible"]
